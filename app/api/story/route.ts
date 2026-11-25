@@ -34,7 +34,7 @@ export async function POST(req: Request): Promise<Response> {
     const cached = story !== null;
     if (!story) {
       await enforceRateLimit(db, req);
-      story = await callLlm(() => generateStory(topic, idea, age));
+      story = await callLlm(() => generateStory(topic, idea, age, { sessionId }));
       await saveStory(db, { key, story, model: modelName() });
     }
 

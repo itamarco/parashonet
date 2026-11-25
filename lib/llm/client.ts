@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { getDb } from "@/db";
 import type { Age } from "@/lib/cache";
 import type { Topic } from "@/lib/topics";
+import { traced } from "@/lib/tracing";
 import { mockIdeas, mockRevise, mockStory } from "./mock";
 import { ideasPrompt, revisePrompt, storyPrompt, type Prompt, type PromptTemplates } from "./prompts";
 import { loadPrompts } from "./promptStore";
@@ -56,6 +57,8 @@ export type LlmOptions = {
   abortSignal?: AbortSignal;
   /** Prompt templates. Defaults to the ones in the database. */
   prompts?: PromptTemplates;
+  /** Chat session id, used to group a story and its revisions in Langfuse. */
+  sessionId?: string;
 };
 
 async function templates(options: LlmOptions): Promise<PromptTemplates> {
@@ -73,6 +76,7 @@ const TIMEOUT_MS = 55_000; // routes have maxDuration = 60
 export const MAX_OUTPUT_TOKENS = { ideas: 4000, story: 8000 } as const;
 
 async function generate<T>(
+  functionId: string,
   prompt: Prompt,
   schema: z.ZodType<T>,
   maxOutputTokens: number,
@@ -87,6 +91,7 @@ async function generate<T>(
     maxRetries: 1,
     timeout: TIMEOUT_MS,
     abortSignal: options.abortSignal,
+    telemetry: { functionId },
   });
   return output;
 }
@@ -94,13 +99,13 @@ async function generate<T>(
 /** Three idea cards for a topic and age. */
 export async function generateIdeas(topic: Topic, age: Age, options: LlmOptions = {}): Promise<Ideas> {
   if (isMockMode()) return mockIdeas();
-  const raw = await generate(
-    ideasPrompt(topic, age, await templates(options)),
-    IdeasOutputSchema,
-    MAX_OUTPUT_TOKENS.ideas,
-    options,
+  return traced(
+    { name: "generate-ideas", input: { topic: topic.label, age }, metadata: { age, topicKey: topic.key } },
+    async () => {
+      const prompt = ideasPrompt(topic, age, await templates(options));
+      return toIdeas(await generate("generate-ideas", prompt, IdeasOutputSchema, MAX_OUTPUT_TOKENS.ideas, options));
+    },
   );
-  return toIdeas(raw);
 }
 
 /** A story with three activities for the chosen idea. */
@@ -111,13 +116,18 @@ export async function generateStory(
   options: LlmOptions = {},
 ): Promise<Story> {
   if (isMockMode()) return mockStory();
-  const raw = await generate(
-    storyPrompt(topic, idea, age, await templates(options)),
-    StoryOutputSchema,
-    MAX_OUTPUT_TOKENS.story,
-    options,
+  return traced(
+    {
+      name: "generate-story",
+      input: { topic: topic.label, idea, age },
+      sessionId: options.sessionId,
+      metadata: { age, topicKey: topic.key },
+    },
+    async () => {
+      const prompt = storyPrompt(topic, idea, age, await templates(options));
+      return toStory(await generate("generate-story", prompt, StoryOutputSchema, MAX_OUTPUT_TOKENS.story, options));
+    },
   );
-  return toStory(raw);
 }
 
 /** A new version of `previous` that applies the parent's change request. */
@@ -128,11 +138,11 @@ export async function reviseStory(
   options: LlmOptions = {},
 ): Promise<Story> {
   if (isMockMode()) return mockRevise(previous, request);
-  const raw = await generate(
-    revisePrompt(previous, request, age, await templates(options)),
-    StoryOutputSchema,
-    MAX_OUTPUT_TOKENS.story,
-    options,
+  return traced(
+    { name: "revise-story", input: { request, age }, sessionId: options.sessionId, metadata: { age } },
+    async () => {
+      const prompt = revisePrompt(previous, request, age, await templates(options));
+      return toStory(await generate("revise-story", prompt, StoryOutputSchema, MAX_OUTPUT_TOKENS.story, options));
+    },
   );
-  return toStory(raw);
 }

@@ -76,12 +76,12 @@ describe("ChatApp", () => {
     render(<ChatApp weekly={weekly} />);
 
     // Greeting and start chips with the weekly portion.
-    expect(screen.getByText("שבת שלום! אני ספרון")).toBeTruthy();
+    expect(screen.getByText("שבת שלום!")).toBeTruthy();
     expect(chip("פרשת השבוע — וישלח")).toBeTruthy();
     expect(chip("חנוכה")).toBeTruthy();
 
     fireEvent.click(chip("פרשת השבוע — וישלח"));
-    expect(await screen.findByText("ספרון חושב על רעיונות…", { selector: "span[aria-hidden]" })).toBeTruthy();
+    expect(await screen.findByText("חושבים על רעיונות…", { selector: "span[aria-hidden]" })).toBeTruthy();
     expect(chips()).toBeNull();
 
     // Three idea cards; chips stay hidden while choosing.
@@ -209,10 +209,10 @@ describe("ChatApp", () => {
   it("shows the server's Hebrew error and returns to the topic chips", async () => {
     render(<ChatApp weekly={weekly} />);
     fetchMock.mockImplementationOnce(async () =>
-      Response.json({ error: "ספרון צריך הפסקה קטנה" }, { status: 429 }),
+      Response.json({ error: "הגעתם למספר הסיפורים המרבי לשעה" }, { status: 429 }),
     );
     fireEvent.click(chip("חנוכה"));
-    expect((await screen.findByRole("alert")).textContent).toBe("ספרון צריך הפסקה קטנה");
+    expect((await screen.findByRole("alert")).textContent).toBe("הגעתם למספר הסיפורים המרבי לשעה");
     await waitFor(() => expect(chip("חנוכה")).toBeTruthy());
   });
 });

@@ -202,8 +202,8 @@ describe("selectors", () => {
   it("gives step-specific placeholders and loading text", () => {
     expect(placeholderFor(initialState())).toBe("פרשה, חג או נושא…");
     expect(placeholderFor(run(...toStory))).toBe("מה לשנות בסיפור?");
-    expect(loadingTextFor(run(toStory[0]))).toBe("ספרון חושב על רעיונות…");
-    expect(loadingTextFor(run(toStory[0], toStory[1], toStory[2]))).toBe("ספרון כותב את הסיפור…");
+    expect(loadingTextFor(run(toStory[0]))).toBe("חושבים על רעיונות…");
+    expect(loadingTextFor(run(toStory[0], toStory[1], toStory[2]))).toBe("כותבים את הסיפור…");
   });
 
   it("labels the topic tag", () => {

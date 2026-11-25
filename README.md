@@ -1,6 +1,6 @@
 # מעשה בפרשה
 
-A Hebrew, right-to-left web app where a parent chats with ספרון to get three story
+A Hebrew, right-to-left web app where a parent chats to get three story
 ideas for the weekly portion, a holiday or any topic, then a short story with three
 activities, revisions, and export to Word or Google Docs.
 

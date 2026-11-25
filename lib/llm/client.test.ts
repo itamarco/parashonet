@@ -128,7 +128,7 @@ describe("model mode", () => {
     expect(IdeasSchema.parse(ideas)).toEqual(SAMPLE_IDEAS);
     expect(calls).toHaveLength(1);
     const sent = JSON.stringify(calls[0]);
-    expect(sent).toContain("ספרון");
+    expect(sent).toContain("כותב סיפורים לילדים");
     expect(sent).toContain("פרשת וישלח");
     expect(sent).toContain("גיל 3–5");
   });

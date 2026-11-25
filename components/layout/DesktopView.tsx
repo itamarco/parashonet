@@ -70,7 +70,7 @@ export function DesktopView({ flow, weekly }: { flow: ChatFlow; weekly: Topic | 
 
       <main className="desk__main">
         <section className="desk__chat" aria-label="שיחה">
-          <div className="desk__chat-title">מדברים עם ספרון</div>
+          <div className="desk__chat-title">סיפור לשבת</div>
           <ChatThread flow={flow} ref={threadRef} className="desk__thread" onJumpToStory={toStory} />
           <Composer
             key={state.run}
@@ -108,7 +108,7 @@ export function DesktopView({ flow, weekly }: { flow: ChatFlow; weekly: Topic | 
                   <LoadingDots label={loadingTextFor(state)} /> {loadingTextFor(state)}
                 </p>
               ) : (
-                <p className="story-doc__hint">הסיפור יופיע כאן. בחרו פרשה, חג או נושא בשיחה עם ספרון.</p>
+                <p className="story-doc__hint">הסיפור יופיע כאן. בחרו פרשה, חג או נושא בשיחה.</p>
               )}
             </StoryPlaceholder>
           )}

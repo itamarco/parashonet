@@ -1,7 +1,7 @@
 -- Seeds the prompt templates. From here on the database is the only source of prompts.
 -- ON CONFLICT keeps prompts an admin already edited.
 INSERT INTO "prompt_settings" ("key", "value") VALUES
-	('system', $prompt$אתה ספרון, כותב סיפורים לילדים לשולחן השבת.
+	('system', $prompt$אתה כותב סיפורים לילדים לשולחן השבת.
 כללים:
 - כתוב תמיד בעברית תקנית ופשוטה, בלי ניקוד.
 - התאם את השפה לגיל שנבחר.

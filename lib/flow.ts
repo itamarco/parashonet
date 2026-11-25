@@ -232,16 +232,16 @@ export function placeholderFor(state: FlowState): string {
     case "ideas":
       return "או כתבו רעיון משלכם…";
     case "writing":
-      return "ספרון כותב…";
+      return "כותבים…";
     case "story":
       return "מה לשנות בסיפור?";
   }
 }
 
 export function loadingTextFor(state: FlowState): string {
-  if (state.step === "ideas") return "ספרון חושב על רעיונות…";
-  if (state.step === "writing") return "ספרון כותב את הסיפור…";
-  return "ספרון מעדכן את הסיפור…";
+  if (state.step === "ideas") return "חושבים על רעיונות…";
+  if (state.step === "writing") return "כותבים את הסיפור…";
+  return "מעדכנים את הסיפור…";
 }
 
 /** Composer text maps to a different action per step. */

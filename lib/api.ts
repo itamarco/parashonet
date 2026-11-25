@@ -8,9 +8,9 @@ import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 export const MESSAGES = {
   badRequest: "לא הבנתי את הבקשה. אפשר לנסות שוב?",
   rateLimited: (minutes: number) =>
-    `ספרון צריך הפסקה קטנה: הגעתם למספר הסיפורים המרבי לשעה. נסו שוב בעוד ${minutes} דקות.`,
+    `הגעתם למספר הסיפורים המרבי לשעה. נסו שוב בעוד ${minutes} דקות.`,
   versionNotFound: "לא מצאתי את הסיפור הזה. אפשר להתחיל סיפור חדש עם הכפתור +.",
-  llmFailed: "ספרון לא הצליח לכתוב הפעם. נסו שוב בעוד רגע.",
+  llmFailed: "לא הצלחנו לכתוב את הסיפור הפעם. נסו שוב בעוד רגע.",
   serverError: "משהו השתבש אצלנו. נסו שוב בעוד רגע.",
   googleAuth: "ההרשאה של Google פגה או בוטלה. נסו שוב ואשרו את החלון של Google.",
   googleFailed: "לא הצלחתי לשמור ב-Google Docs. נסו שוב, או הורידו קובץ Word.",

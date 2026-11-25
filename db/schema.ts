@@ -57,8 +57,8 @@ export const rateLimits = pgTable(
 );
 
 /**
- * Admin-edited prompt templates, one row per key (system, ideas, story, revise, ageChange).
- * A missing row means the default from lib/llm/prompts.ts is used.
+ * Prompt templates, one row per key (system, ideas, story, revise, ageChange), edited in /admin.
+ * The only source of prompts: migration 0002 seeds them, and a missing row is an error.
  */
 export const promptSettings = pgTable("prompt_settings", {
   key: text("key").primaryKey(),

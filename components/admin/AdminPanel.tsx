@@ -7,7 +7,7 @@ import styles from "./admin.module.css";
 
 const KEYS: PromptKey[] = ["system", "ideas", "story", "revise", "ageChange"];
 
-type Data = { prompts: PromptTemplates; defaults: PromptTemplates; fields: typeof PROMPT_FIELDS };
+type Data = { prompts: PromptTemplates; fields: typeof PROMPT_FIELDS };
 type State = { kind: "loading" } | { kind: "login"; error?: string } | { kind: "ready"; data: Data };
 
 async function errorText(res: Response): Promise<string> {
@@ -130,19 +130,12 @@ function PromptEditor({
       </p>
       {KEYS.map((key) => {
         const field = data.fields[key];
-        const isDefault = draft[key].trim() === data.defaults[key].trim();
         return (
           <section key={key} className={styles.field}>
             <div className={styles.fieldHeader}>
               <label htmlFor={`prompt-${key}`}>
-                <strong>{field.label}</strong> {isDefault ? <em>(default)</em> : <em>(custom)</em>}
+                <strong>{field.label}</strong>
               </label>
-              <Button
-                disabled={isDefault}
-                onClick={() => setDraft({ ...draft, [key]: data.defaults[key] })}
-              >
-                Reset to default
-              </Button>
             </div>
             <p className={styles.hint}>{field.description}</p>
             {field.placeholders.length > 0 && (

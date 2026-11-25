@@ -54,7 +54,7 @@ export type LlmOptions = {
   /** Overrides the provider model (tests). */
   model?: LanguageModel;
   abortSignal?: AbortSignal;
-  /** Prompt templates. Defaults to the ones in the database (admin edits over the code defaults). */
+  /** Prompt templates. Defaults to the ones in the database. */
   prompts?: PromptTemplates;
 };
 

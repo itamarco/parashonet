@@ -1,6 +1,9 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PROMPTS } from "@/lib/llm/prompts";
+import { eq } from "drizzle-orm";
+import { promptSettings } from "@/db/schema";
+import type { PromptTemplates } from "@/lib/llm/prompts";
 import { loadPrompts } from "@/lib/llm/promptStore";
+import { seededPrompts } from "@/tests/db";
 import { post, resetDb, state } from "./harness";
 
 vi.mock("@/db", () => ({
@@ -16,6 +19,7 @@ const prompts = await import("@/app/api/admin/prompts/route");
 const settings = await import("@/app/api/chat-settings/route");
 
 const PASSWORD = "etet7";
+const SEEDED: PromptTemplates = await seededPrompts();
 
 beforeEach(async () => {
   vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
@@ -81,15 +85,15 @@ describe("/api/admin/prompts", () => {
     expect((await prompts.GET(req("GET"))).status).toBe(401);
     expect((await prompts.GET(req("GET", "admin_session=forged"))).status).toBe(401);
     expect((await prompts.PUT(req("PUT", undefined, { system: "x" }))).status).toBe(401);
-    expect(await loadPrompts(state.db!)).toEqual(DEFAULT_PROMPTS);
+    expect(await loadPrompts(state.db!)).toEqual(SEEDED);
   });
 
-  it("returns the current prompts and defaults", async () => {
+  it("returns the current prompts", async () => {
     const res = await prompts.GET(req("GET", await sessionCookie()));
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.prompts).toEqual(DEFAULT_PROMPTS);
-    expect(body.defaults).toEqual(DEFAULT_PROMPTS);
+    expect(body.prompts).toEqual(SEEDED);
+    expect(body.defaults).toBeUndefined();
     expect(Object.keys(body.fields)).toEqual(["system", "ideas", "story", "revise", "ageChange"]);
   });
 
@@ -99,7 +103,7 @@ describe("/api/admin/prompts", () => {
     expect(res.status).toBe(200);
     expect((await res.json()).prompts.system).toBe("new system");
     expect(await loadPrompts(state.db!)).toEqual({
-      ...DEFAULT_PROMPTS,
+      ...SEEDED,
       system: "new system",
       story: "{{topic}} {{idea}}",
     });
@@ -107,10 +111,15 @@ describe("/api/admin/prompts", () => {
 
   it("saves the age-change message, which /api/chat-settings serves", async () => {
     const cookie = await sessionCookie();
-    expect(await (await settings.GET()).json()).toEqual({ ageChangeMessage: DEFAULT_PROMPTS.ageChange });
+    expect(await (await settings.GET()).json()).toEqual({ ageChangeMessage: SEEDED.ageChange });
     const res = await prompts.PUT(req("PUT", cookie, { ageChange: "כתוב מחדש לגילאי {{age}}" }));
     expect(res.status).toBe(200);
     expect(await (await settings.GET()).json()).toEqual({ ageChangeMessage: "כתוב מחדש לגילאי {{age}}" });
+  });
+
+  it("/api/chat-settings fails when the prompt is missing from the database", async () => {
+    await state.db!.delete(promptSettings).where(eq(promptSettings.key, "ageChange"));
+    expect((await settings.GET()).status).toBe(500);
   });
 
   it("rejects templates missing required placeholders or empty", async () => {
@@ -121,6 +130,6 @@ describe("/api/admin/prompts", () => {
     expect((await prompts.PUT(req("PUT", cookie, { system: "   " }))).status).toBe(400);
     expect((await prompts.PUT(req("PUT", cookie, { ageChange: "התאם לגיל" }))).status).toBe(400);
     expect((await prompts.PUT(req("PUT", cookie, { ageChange: `{{age}} ${"x".repeat(300)}` }))).status).toBe(400);
-    expect(await loadPrompts(state.db!)).toEqual(DEFAULT_PROMPTS);
+    expect(await loadPrompts(state.db!)).toEqual(SEEDED);
   });
 });

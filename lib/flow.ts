@@ -12,10 +12,7 @@ export const AGE_ORDER: readonly Age[] = ["3-5", "6-8", "9-12"];
 export const AGE_LABEL: Record<Age, string> = { "3-5": "3–5", "6-8": "6–8", "9-12": "9–12" };
 export const DEFAULT_AGE: Age = "6-8";
 
-/** Sent as a change request when the age changes after the story is written. Admins can override it in /admin. */
-export const DEFAULT_AGE_CHANGE_MESSAGE = "התאם את התוכן לגילאי {{age}}";
-
-/** The age-change request for `age`, e.g. "התאם את התוכן לגילאי 9–12". */
+/** The age-change request for `age` from the /admin template, e.g. "התאם את התוכן לגילאי 9–12". */
 export function ageChangeRequest(template: string, age: Age): string {
   return template.replaceAll("{{age}}", AGE_LABEL[age]).trim();
 }

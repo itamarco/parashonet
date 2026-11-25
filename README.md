@@ -22,9 +22,10 @@ See [`.env.example`](./.env.example).
 
 ## Prompt admin
 
-`/admin` edits the four LLM prompts (system, ideas, story, revise). Log in with `ADMIN_PASSWORD`.
-Edits are stored in the `prompt_settings` table and used by the next LLM call; a prompt set
-back to its default removes the override, so the default in `lib/llm/prompts.ts` applies again.
+`/admin` edits the LLM prompts (system, ideas, story, revise) and the age-change message. Log in
+with `ADMIN_PASSWORD`. The `prompt_settings` table is the only source of prompts: there are no
+defaults in code. Migration `0002_seed_prompts` seeds the initial text (it keeps rows that already
+exist); a missing row makes the LLM calls fail. Edits are used by the next LLM call.
 Templates use `{{placeholders}}` (listed on the page); required ones are checked on save.
 Ideas and stories already in the cache are not regenerated.
 

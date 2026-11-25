@@ -2,15 +2,20 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MockLanguageModelV4 } from "ai/test";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MAX_OUTPUT_TOKENS, generateIdeas, generateStory, isMockMode, modelName, reviseStory } from "./client";
 import { SAMPLE_IDEAS, SAMPLE_SHORT_PARAGRAPHS, SAMPLE_STORY } from "./mock";
-import { DEFAULT_PROMPTS } from "./prompts";
+import { seededPrompts } from "@/tests/db";
+import type { PromptTemplates } from "./prompts";
 import { IdeasSchema, MAX_PARAGRAPHS, StorySchema } from "./schemas";
 
-// Prompts normally come from the database; these tests use the defaults.
+// Prompts come from the database; these tests use the ones the migrations seed.
 vi.mock("@/db", () => ({ getDb: async () => ({}) }));
-vi.mock("./promptStore", () => ({ loadPrompts: vi.fn(async () => DEFAULT_PROMPTS) }));
+const seeded = vi.hoisted(() => ({ prompts: undefined as unknown as PromptTemplates }));
+vi.mock("./promptStore", () => ({ loadPrompts: vi.fn(async () => seeded.prompts) }));
+beforeAll(async () => {
+  seeded.prompts = await seededPrompts();
+});
 
 const topic = { kind: "parsha", key: "parsha:Vayishlach", label: "וישלח" } as const;
 const idea = { title: "המתנה של יעקב", description: "שלום בין אחים" };
@@ -143,7 +148,7 @@ describe("model mode", () => {
     vi.stubEnv("LLM_MOCK", "");
     const { loadPrompts } = await import("./promptStore");
     vi.mocked(loadPrompts).mockResolvedValueOnce({
-      ...DEFAULT_PROMPTS,
+      ...seeded.prompts,
       system: "CUSTOM SYSTEM",
       ideas: "CUSTOM IDEAS {{topic}}",
     });

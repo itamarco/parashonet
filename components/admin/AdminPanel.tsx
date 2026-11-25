@@ -46,7 +46,8 @@ export function AdminPanel() {
         {state.kind === "ready" && <Button onClick={logout}>Log out</Button>}
       </header>
       {state.kind === "loading" && <p>Loading…</p>}
-      {state.kind === "login" && <LoginForm error={state.error} onLoggedIn={load} />}
+      {/* key remounts the form so a new error (e.g. a 500 right after login) is shown, not swallowed. */}
+      {state.kind === "login" && <LoginForm key={state.error ?? ""} error={state.error} onLoggedIn={load} />}
       {state.kind === "ready" && (
         <PromptEditor data={state.data} onSaved={(data) => setState({ kind: "ready", data })} onLoggedOut={() => setState({ kind: "login" })} />
       )}

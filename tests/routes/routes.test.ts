@@ -147,6 +147,7 @@ describe("POST /api/story", () => {
       expect.objectContaining({ key: "parsha:Vayishlach" }),
       { title: "יעקב והכבשים", description: "" },
       "3-5",
+      { sessionId: SESSION },
     );
   });
 

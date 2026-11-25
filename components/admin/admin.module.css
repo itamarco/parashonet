@@ -1,0 +1,101 @@
+.page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+  font-family: var(--font-body);
+  color: var(--ink);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.header h1 {
+  font-family: var(--font-display);
+  margin: 0;
+}
+
+.login {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 320px;
+}
+
+.login input,
+.field textarea {
+  border: var(--border);
+  border-radius: 12px;
+  background: var(--input-bg);
+  color: var(--ink);
+  font: inherit;
+  padding: 10px 12px;
+}
+
+.login input {
+  min-height: var(--tap-min);
+}
+
+.note {
+  background: var(--cream);
+  border: var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.field {
+  background: var(--white);
+  border: var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+  padding: 16px;
+  margin-top: 20px;
+}
+
+.fieldHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hint {
+  margin: 8px 0;
+  color: var(--placeholder);
+}
+
+.placeholders {
+  margin: 0 0 10px;
+  padding-inline-start: 20px;
+  font-size: 0.9rem;
+}
+
+.field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+  position: sticky;
+  bottom: 16px;
+}
+
+.ok {
+  color: #2e7d32;
+  margin: 0;
+}
+
+.error {
+  color: var(--title);
+  margin: 0;
+}

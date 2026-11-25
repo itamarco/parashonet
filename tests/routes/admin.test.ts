@@ -1,0 +1,126 @@
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_PROMPTS } from "@/lib/llm/prompts";
+import { loadPrompts } from "@/lib/llm/promptStore";
+import { post, resetDb, state } from "./harness";
+
+vi.mock("@/db", () => ({
+  getDb: () => {
+    if (!state.db) throw new Error("test db not ready");
+    return state.db;
+  },
+}));
+
+const login = await import("@/app/api/admin/login/route");
+const logout = await import("@/app/api/admin/logout/route");
+const prompts = await import("@/app/api/admin/prompts/route");
+const settings = await import("@/app/api/chat-settings/route");
+
+const PASSWORD = "etet7";
+
+beforeEach(async () => {
+  vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+  await resetDb();
+});
+afterEach(() => vi.unstubAllEnvs());
+afterAll(async () => {
+  await state.client?.close();
+});
+
+/** Logs in and returns the "name=value" cookie pair. */
+async function sessionCookie(): Promise<string> {
+  const res = await login.POST(post("/api/admin/login", { password: PASSWORD }));
+  expect(res.status).toBe(204);
+  const setCookie = res.headers.get("set-cookie")!;
+  expect(setCookie).toContain("HttpOnly");
+  expect(setCookie).toContain("SameSite=Strict");
+  expect(setCookie).not.toContain(PASSWORD);
+  return setCookie.split(";")[0];
+}
+
+function req(method: "GET" | "PUT", cookie?: string, body?: unknown): Request {
+  return new Request("http://localhost/api/admin/prompts", {
+    method,
+    headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+describe("admin login", () => {
+  it("rejects a wrong password", async () => {
+    const res = await login.POST(post("/api/admin/login", { password: "nope" }));
+    expect(res.status).toBe(401);
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("is disabled when ADMIN_PASSWORD is not set", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", "");
+    expect((await login.POST(post("/api/admin/login", { password: "" }))).status).toBe(503);
+    expect((await prompts.GET(req("GET", "admin_session="))).status).toBe(401);
+  });
+
+  it("limits login attempts per IP", async () => {
+    for (let i = 0; i < 10; i++) await login.POST(post("/api/admin/login", { password: "nope" }, "198.51.100.7"));
+    const res = await login.POST(post("/api/admin/login", { password: PASSWORD }, "198.51.100.7"));
+    expect(res.status).toBe(429);
+  });
+
+  it("logout clears the cookie", async () => {
+    const res = await logout.POST();
+    expect(res.headers.get("set-cookie")).toContain("Max-Age=0");
+  });
+
+  it("a session stops working when the password changes", async () => {
+    const cookie = await sessionCookie();
+    vi.stubEnv("ADMIN_PASSWORD", "other");
+    expect((await prompts.GET(req("GET", cookie))).status).toBe(401);
+  });
+});
+
+describe("/api/admin/prompts", () => {
+  it("requires a session", async () => {
+    expect((await prompts.GET(req("GET"))).status).toBe(401);
+    expect((await prompts.GET(req("GET", "admin_session=forged"))).status).toBe(401);
+    expect((await prompts.PUT(req("PUT", undefined, { system: "x" }))).status).toBe(401);
+    expect(await loadPrompts(state.db!)).toEqual(DEFAULT_PROMPTS);
+  });
+
+  it("returns the current prompts and defaults", async () => {
+    const res = await prompts.GET(req("GET", await sessionCookie()));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.prompts).toEqual(DEFAULT_PROMPTS);
+    expect(body.defaults).toEqual(DEFAULT_PROMPTS);
+    expect(Object.keys(body.fields)).toEqual(["system", "ideas", "story", "revise", "ageChange"]);
+  });
+
+  it("saves edits that the LLM calls then use", async () => {
+    const cookie = await sessionCookie();
+    const res = await prompts.PUT(req("PUT", cookie, { system: "new system", story: "{{topic}} {{idea}}" }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).prompts.system).toBe("new system");
+    expect(await loadPrompts(state.db!)).toEqual({
+      ...DEFAULT_PROMPTS,
+      system: "new system",
+      story: "{{topic}} {{idea}}",
+    });
+  });
+
+  it("saves the age-change message, which /api/chat-settings serves", async () => {
+    const cookie = await sessionCookie();
+    expect(await (await settings.GET()).json()).toEqual({ ageChangeMessage: DEFAULT_PROMPTS.ageChange });
+    const res = await prompts.PUT(req("PUT", cookie, { ageChange: "כתוב מחדש לגילאי {{age}}" }));
+    expect(res.status).toBe(200);
+    expect(await (await settings.GET()).json()).toEqual({ ageChangeMessage: "כתוב מחדש לגילאי {{age}}" });
+  });
+
+  it("rejects templates missing required placeholders or empty", async () => {
+    const cookie = await sessionCookie();
+    const res = await prompts.PUT(req("PUT", cookie, { revise: "rewrite {{request}}" }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("{{story}}");
+    expect((await prompts.PUT(req("PUT", cookie, { system: "   " }))).status).toBe(400);
+    expect((await prompts.PUT(req("PUT", cookie, { ageChange: "התאם לגיל" }))).status).toBe(400);
+    expect((await prompts.PUT(req("PUT", cookie, { ageChange: `{{age}} ${"x".repeat(300)}` }))).status).toBe(400);
+    expect(await loadPrompts(state.db!)).toEqual(DEFAULT_PROMPTS);
+  });
+});

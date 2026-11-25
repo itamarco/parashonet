@@ -1,0 +1,188 @@
+"use client";
+
+import { useCallback, useEffect, useReducer, useRef } from "react";
+import type { Age } from "@/lib/cache";
+import {
+  ageChangeRequest,
+  DEFAULT_AGE_CHANGE_MESSAGE,
+  flowReducer,
+  initialState,
+  sendAction,
+  storyToText,
+  viewedVersion,
+  type FlowAction,
+  type FlowState,
+  type StoryVersionView,
+} from "@/lib/flow";
+import type { Idea } from "@/lib/llm/schemas";
+import type { Topic } from "@/lib/topics";
+import { postJson } from "./api";
+import { getSessionId } from "./session";
+
+type IdeasResponse = { topic: Topic; ideas: Idea[] };
+
+const COPIED_MS = 1600;
+
+/** Copies text, falling back to a hidden textarea where the Clipboard API is unavailable. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    area.remove();
+    return ok;
+  }
+}
+
+export function useChatFlow() {
+  const [state, dispatch] = useReducer(flowReducer, undefined, () => initialState());
+  const ref = useRef<FlowState>(state);
+  useEffect(() => {
+    ref.current = state;
+  }, [state]);
+
+  /** Applies an action now (so the ref is current for the request) and reports whether it changed state. */
+  const apply = useCallback((action: FlowAction): FlowState | null => {
+    const before = ref.current;
+    const after = flowReducer(before, action);
+    if (after === before) return null;
+    ref.current = after;
+    dispatch(action);
+    return after;
+  }, []);
+
+  // Age-change message from /admin; the default until it loads (or if it fails).
+  const ageMessage = useRef(DEFAULT_AGE_CHANGE_MESSAGE);
+  useEffect(() => {
+    fetch("/api/chat-settings")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ageChangeMessage?: unknown } | null) => {
+        if (typeof data?.ageChangeMessage === "string" && data.ageChangeMessage.trim()) {
+          ageMessage.current = data.ageChangeMessage;
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const submitTopic = useCallback(
+    async (text: string) => {
+      const s = apply({ type: "submitTopic", text });
+      if (!s) return;
+      const res = await postJson<IdeasResponse>("/api/ideas", { topic: s.topicText, age: s.age });
+      apply(
+        res.ok
+          ? { type: "ideasLoaded", run: s.run, topic: res.data.topic, ideas: res.data.ideas }
+          : { type: "ideasFailed", run: s.run, message: res.error },
+      );
+    },
+    [apply],
+  );
+
+  const pickIdea = useCallback(
+    async (title: string) => {
+      const s = apply({ type: "pickIdea", title });
+      if (!s) return;
+      const card = s.ideas.find((i) => i.title === s.choice);
+      const res = await postJson<StoryVersionView>("/api/story", {
+        topic: s.topicText,
+        idea: { title: s.choice, description: card?.description ?? "" },
+        age: s.age,
+        sessionId: getSessionId(),
+      });
+      apply(
+        res.ok
+          ? {
+              type: "storyLoaded",
+              run: s.run,
+              version: { versionId: res.data.versionId, version: res.data.version, story: res.data.story },
+            }
+          : { type: "storyFailed", run: s.run, message: res.error },
+      );
+    },
+    [apply],
+  );
+
+  const requestRevision = useCallback(
+    async (text: string) => {
+      const s = apply({ type: "requestRevision", text });
+      if (!s || !s.current) return;
+      const id = s.revisions[s.revisions.length - 1].id;
+      const res = await postJson<StoryVersionView>("/api/revise", {
+        versionId: s.current.versionId,
+        request: s.revisions[s.revisions.length - 1].text,
+        age: s.age,
+        sessionId: getSessionId(),
+      });
+      apply(
+        res.ok
+          ? {
+              type: "revisionLoaded",
+              run: s.run,
+              id,
+              version: { versionId: res.data.versionId, version: res.data.version, story: res.data.story },
+            }
+          : { type: "revisionFailed", run: s.run, id, message: res.error },
+      );
+    },
+    [apply],
+  );
+
+  /** After the story is written, a new age is sent as a change request ("התאם את התוכן לגילאי …"). */
+  const setAge = useCallback(
+    (age: Age) => {
+      const s = apply({ type: "setAge", age });
+      if (s?.step === "story") void requestRevision(ageChangeRequest(ageMessage.current, age));
+    },
+    [apply, requestRevision],
+  );
+
+  /** Composer and chips: the same text means a topic, an idea or a change depending on the step. */
+  const send = useCallback(
+    (text: string) => {
+      const action = sendAction(ref.current, text);
+      if (!action) return;
+      if (action.type === "submitTopic") void submitTopic(text);
+      else if (action.type === "pickIdea") void pickIdea(text);
+      else if (action.type === "requestRevision") void requestRevision(text);
+    },
+    [submitTopic, pickIdea, requestRevision],
+  );
+
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const copy = useCallback(async () => {
+    const viewed = viewedVersion(ref.current);
+    if (!viewed) return;
+    if (!(await copyText(storyToText(viewed.story)))) return;
+    apply({ type: "setCopied", copied: true });
+    clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => apply({ type: "setCopied", copied: false }), COPIED_MS);
+  }, [apply]);
+  useEffect(() => () => clearTimeout(copyTimer.current), []);
+
+  return {
+    state,
+    send,
+    pickIdea: (title: string) => void pickIdea(title),
+    copy: () => void copy(),
+    setAge,
+    showVersion: (index: number) => apply({ type: "showVersion", index }),
+    reset: () => apply({ type: "reset" }),
+    openSheet: () => apply({ type: "openSheet" }),
+    closeSheet: () => apply({ type: "closeSheet" }),
+  };
+}
+
+export type ChatFlow = ReturnType<typeof useChatFlow>;

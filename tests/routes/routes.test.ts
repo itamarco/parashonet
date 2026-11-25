@@ -1,0 +1,242 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ideaSetKey, saveIdeaSet, saveStory, storyKey } from "@/lib/cache";
+import { SAMPLE_IDEAS, SAMPLE_SHORT_PARAGRAPHS, SAMPLE_STORY } from "@/lib/llm/mock";
+import { IdeasSchema, StorySchema } from "@/lib/llm/schemas";
+import { post, resetDb, state } from "./harness";
+
+vi.mock("@/db", () => ({
+  getDb: () => {
+    if (!state.db) throw new Error("test db not ready");
+    return state.db;
+  },
+}));
+
+// Wrap the real (mock-mode) LLM functions so tests can count calls.
+vi.mock("@/lib/llm/client", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/llm/client")>();
+  return {
+    ...real,
+    generateIdeas: vi.fn(real.generateIdeas),
+    generateStory: vi.fn(real.generateStory),
+    reviseStory: vi.fn(real.reviseStory),
+  };
+});
+
+const llm = await import("@/lib/llm/client");
+const ideasRoute = await import("@/app/api/ideas/route");
+const storyRoute = await import("@/app/api/story/route");
+const reviseRoute = await import("@/app/api/revise/route");
+const { POST: ideasPOST } = ideasRoute;
+const { POST: storyPOST } = storyRoute;
+const { POST: revisePOST } = reviseRoute;
+
+const SESSION = "session-1";
+const idea = { title: "המתנה של יעקב", description: "שלום בין אחים" };
+
+beforeEach(async () => {
+  vi.stubEnv("LLM_MOCK", "1");
+  vi.stubEnv("RATE_LIMIT_PER_HOUR", "20");
+  vi.mocked(llm.generateIdeas).mockClear();
+  vi.mocked(llm.generateStory).mockClear();
+  vi.mocked(llm.reviseStory).mockClear();
+  await resetDb();
+});
+
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  await state.client?.close();
+});
+
+async function json(res: Response) {
+  return (await res.json()) as Record<string, unknown>;
+}
+
+async function newStory(sessionId = SESSION) {
+  const res = await storyPOST(post("/api/story", { topic: "וישלח", idea, age: "6-8", sessionId }));
+  expect(res.status).toBe(200);
+  return json(res);
+}
+
+describe("route config", () => {
+  it("sets maxDuration = 60 on every route", () => {
+    expect([ideasRoute.maxDuration, storyRoute.maxDuration, reviseRoute.maxDuration]).toEqual([60, 60, 60]);
+  });
+});
+
+describe("POST /api/ideas", () => {
+  it("calls the LLM on a miss, then serves the cache without calling it", async () => {
+    const first = await ideasPOST(post("/api/ideas", { topic: "פרשת וישלח", age: "6-8" }));
+    expect(first.status).toBe(200);
+    const body = await json(first);
+    expect(body).toMatchObject({ cached: false, age: "6-8", topic: { key: "parsha:Vayishlach" } });
+    expect(IdeasSchema.parse({ ideas: body.ideas })).toEqual(SAMPLE_IDEAS);
+    expect(llm.generateIdeas).toHaveBeenCalledTimes(1);
+
+    // Different spelling of the same portion hits the same cache entry.
+    const second = await json(await ideasPOST(post("/api/ideas", { topic: "וַיִּשְׁלַח", age: "6-8" })));
+    expect(second).toMatchObject({ cached: true, ideas: SAMPLE_IDEAS.ideas });
+    expect(llm.generateIdeas).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not call the LLM for a pre-seeded idea set", async () => {
+    await saveIdeaSet(state.db!, { key: ideaSetKey("holiday:Chanukah", "3-5"), topic: "חנוכה", age: "3-5", ideas: SAMPLE_IDEAS.ideas });
+    const body = await json(await ideasPOST(post("/api/ideas", { topic: "חנוכה", age: "3-5" })));
+    expect(body.cached).toBe(true);
+    expect(llm.generateIdeas).not.toHaveBeenCalled();
+  });
+
+  it("caches per age", async () => {
+    await ideasPOST(post("/api/ideas", { topic: "וישלח", age: "6-8" }));
+    await ideasPOST(post("/api/ideas", { topic: "וישלח", age: "9-12" }));
+    expect(llm.generateIdeas).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["bad JSON", "{"],
+    ["missing topic", { age: "6-8" }],
+    ["unknown age", { topic: "וישלח", age: "7" }],
+    ["blank topic", { topic: "   ", age: "6-8" }],
+  ])("returns 400 in Hebrew for %s", async (_name, body) => {
+    const res = await ideasPOST(post("/api/ideas", body));
+    expect(res.status).toBe(400);
+    expect((await json(res)).error).toMatch(/[֐-׿]/);
+    expect(llm.generateIdeas).not.toHaveBeenCalled();
+  });
+
+  it("returns 502 in Hebrew when the LLM fails, and caches nothing", async () => {
+    vi.mocked(llm.generateIdeas).mockRejectedValueOnce(new Error("gateway down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }));
+    expect(res.status).toBe(502);
+    expect((await json(res)).error).toContain("ספרון");
+
+    await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }));
+    expect(llm.generateIdeas).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("POST /api/story", () => {
+  it("generates on a miss and creates version 1", async () => {
+    const body = await newStory();
+    expect(body).toMatchObject({ version: 1, cached: false });
+    expect(typeof body.versionId).toBe("string");
+    expect(StorySchema.parse(body.story)).toEqual(SAMPLE_STORY);
+    expect(llm.generateStory).toHaveBeenCalledTimes(1);
+  });
+
+  it("serves a cached story without calling the LLM, still creating a new version 1", async () => {
+    await saveStory(state.db!, {
+      key: storyKey("parsha:Vayishlach", idea.title, "6-8"),
+      story: SAMPLE_STORY,
+      model: "seed",
+    });
+    const a = await newStory("session-a");
+    const b = await newStory("session-b");
+    expect(a).toMatchObject({ cached: true, version: 1, story: SAMPLE_STORY });
+    expect(b).toMatchObject({ cached: true, version: 1 });
+    expect(a.versionId).not.toBe(b.versionId);
+    expect(llm.generateStory).not.toHaveBeenCalled();
+  });
+
+  it("accepts the parent's own idea with no description", async () => {
+    const res = await storyPOST(
+      post("/api/story", { topic: "וישלח", idea: { title: "יעקב והכבשים" }, age: "3-5", sessionId: SESSION }),
+    );
+    expect(res.status).toBe(200);
+    expect(llm.generateStory).toHaveBeenCalledWith(
+      expect.objectContaining({ key: "parsha:Vayishlach" }),
+      { title: "יעקב והכבשים", description: "" },
+      "3-5",
+    );
+  });
+
+  it("returns 400 without a session id", async () => {
+    const res = await storyPOST(post("/api/story", { topic: "וישלח", idea, age: "6-8" }));
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("POST /api/revise", () => {
+  it("always calls the LLM and returns version n+1", async () => {
+    const v1 = await newStory();
+
+    const r2 = await revisePOST(
+      post("/api/revise", { versionId: v1.versionId, request: "קצר יותר", age: "6-8", sessionId: SESSION }),
+    );
+    expect(r2.status).toBe(200);
+    const v2 = await json(r2);
+    expect(v2.version).toBe(2);
+    expect((v2.story as { paragraphs: string[] }).paragraphs).toEqual(SAMPLE_SHORT_PARAGRAPHS);
+
+    // The same request again is not cached: the LLM runs again.
+    const v3 = await json(
+      await revisePOST(
+        post("/api/revise", { versionId: v2.versionId, request: "קצר יותר", age: "6-8", sessionId: SESSION }),
+      ),
+    );
+    expect(v3.version).toBe(3);
+    expect(llm.reviseStory).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(llm.reviseStory).mock.calls[1][0]).toEqual(v2.story);
+  });
+
+  it("returns 404 in Hebrew for an unknown version or another session's version", async () => {
+    const v1 = await newStory();
+    for (const body of [
+      { versionId: "00000000-0000-4000-8000-000000000000", request: "קצר", age: "6-8", sessionId: SESSION },
+      { versionId: v1.versionId, request: "קצר", age: "6-8", sessionId: "someone-else" },
+    ]) {
+      const res = await revisePOST(post("/api/revise", body));
+      expect(res.status).toBe(404);
+      expect((await json(res)).error).toMatch(/[֐-׿]/);
+    }
+    expect(llm.reviseStory).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 for a non-uuid version id or empty request", async () => {
+    for (const body of [
+      { versionId: "nope", request: "קצר", age: "6-8", sessionId: SESSION },
+      { versionId: "00000000-0000-4000-8000-000000000000", request: " ", age: "6-8", sessionId: SESSION },
+    ]) {
+      expect((await revisePOST(post("/api/revise", body))).status).toBe(400);
+    }
+  });
+});
+
+describe("rate limit", () => {
+  it("returns 429 with a Hebrew message and Retry-After once an IP is over the limit", async () => {
+    vi.stubEnv("RATE_LIMIT_PER_HOUR", "2");
+    const ip = "198.51.100.7";
+    expect((await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }, ip))).status).toBe(200);
+    expect((await ideasPOST(post("/api/ideas", { topic: "לך לך", age: "6-8" }, ip))).status).toBe(200);
+
+    const res = await ideasPOST(post("/api/ideas", { topic: "וירא", age: "6-8" }, ip));
+    expect(res.status).toBe(429);
+    expect((await json(res)).error).toContain("נסו שוב בעוד");
+    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(llm.generateIdeas).toHaveBeenCalledTimes(2);
+
+    // Another IP is not affected.
+    expect((await ideasPOST(post("/api/ideas", { topic: "וירא", age: "6-8" }, "198.51.100.8"))).status).toBe(200);
+  });
+
+  it("does not count cache hits", async () => {
+    vi.stubEnv("RATE_LIMIT_PER_HOUR", "1");
+    const ip = "198.51.100.9";
+    expect((await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }, ip))).status).toBe(200);
+    for (let i = 0; i < 3; i++) {
+      expect((await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }, ip))).status).toBe(200);
+    }
+  });
+
+  it("applies to story generation and revisions", async () => {
+    vi.stubEnv("RATE_LIMIT_PER_HOUR", "1");
+    const ip = "198.51.100.10";
+    const first = await storyPOST(post("/api/story", { topic: "וישלח", idea, age: "6-8", sessionId: SESSION }, ip));
+    const v1 = await json(first);
+    const revise = await revisePOST(
+      post("/api/revise", { versionId: v1.versionId, request: "קצר", age: "6-8", sessionId: SESSION }, ip),
+    );
+    expect(revise.status).toBe(429);
+    expect(llm.reviseStory).not.toHaveBeenCalled();
+  });
+});

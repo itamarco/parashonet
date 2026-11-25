@@ -1,0 +1,129 @@
+# מעשה בפרשה
+
+A Hebrew, right-to-left web app where a parent chats with ספרון to get three story
+ideas for the weekly portion, a holiday or any topic, then a short story with three
+activities, revisions, and export to Word or Google Docs.
+
+Next.js (App Router) on Vercel · Neon Postgres (Drizzle) · Vercel AI SDK through AI Gateway (model set by `LLM_MODEL`) · `@hebcal/core`.
+
+## Environment variables
+
+| Variable | Where | Required | What it is |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | Vercel + local | yes | Neon connection string. Set by the Neon integration on Vercel. Locally, copy it from Neon or `vercel env pull`. `pglite:memory` gives an in-memory database, only together with `LLM_MOCK=1` (tests, demos). |
+| `LLM_MODEL` | Vercel + local | yes | AI Gateway model id, e.g. `google/gemini-2.5-flash`. No default in code: LLM calls fail until it is set. Set it in every Vercel environment. |
+| `AI_GATEWAY_API_KEY` | local only | locally, yes | AI Gateway key for local runs. On Vercel, the gateway uses the project's OIDC token automatically: leave it unset there. |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Vercel + local | no | Google OAuth client id for Google Docs export. Empty: the export sheet offers Word only. Read at build time, so redeploy after changing it. |
+| `RATE_LIMIT_PER_HOUR` | Vercel + local | no | LLM calls per IP per hour. Default 20. |
+| `ADMIN_PASSWORD` | Vercel + local | no | Password for `/admin`, where the LLM prompts (system, ideas, story, revise) are edited. Unset: the admin panel is disabled. Changing it logs out existing admin sessions. |
+| `LLM_MOCK` | local / tests | no | `1` returns the fixed וישלח sample with no LLM calls. Never set it on Vercel. |
+
+See [`.env.example`](./.env.example).
+
+## Prompt admin
+
+`/admin` edits the four LLM prompts (system, ideas, story, revise). Log in with `ADMIN_PASSWORD`.
+Edits are stored in the `prompt_settings` table and used by the next LLM call; a prompt set
+back to its default removes the override, so the default in `lib/llm/prompts.ts` applies again.
+Templates use `{{placeholders}}` (listed on the page); required ones are checked on save.
+Ideas and stories already in the cache are not regenerated.
+
+## Local development
+
+```bash
+npm install
+cp .env.example .env.local      # fill DATABASE_URL and AI_GATEWAY_API_KEY
+npm run db:migrate              # create the tables on Neon
+npm run seed:ideas -- --dry-run # see which idea sets are missing
+npm run seed:ideas              # ~220 LLM calls, once; safe to rerun
+npm run dev
+```
+
+Quick demo with no Neon and no LLM:
+
+```bash
+LLM_MOCK=1 DATABASE_URL=pglite:memory npm run dev
+```
+
+## Tests
+
+| Command | What it runs |
+| --- | --- |
+| `npm run test` | Vitest: unit, component and API route tests (in-memory Postgres, mock LLM). |
+| `npm run e2e` | Playwright: builds the app, starts it on port 3100 with `LLM_MOCK=1` and `DATABASE_URL=pglite:memory`, and runs the mobile (390×844) and desktop (1440) flows. First time: `npx playwright install chromium`. |
+| `npm run lint` / `npm run typecheck` | ESLint and `tsc`. |
+
+No test needs Neon, an LLM key or the network.
+
+## Deploy on Vercel
+
+1. **Project.** Import the repository in Vercel (framework: Next.js; defaults are fine).
+2. **Neon.** In the project, open *Storage* → *Create Database* → *Neon* (Vercel Marketplace),
+   and connect it to the project for Production and Preview. This sets `DATABASE_URL`.
+   Optional: enable Neon preview branches so each preview deploy gets its own database branch.
+3. **Tables and seed.** From your machine, against the Neon database:
+   ```bash
+   vercel link
+   vercel env pull .env.local   # brings DATABASE_URL (and a short-lived OIDC token)
+   npm run db:migrate
+   npm run seed:ideas           # with AI_GATEWAY_API_KEY in .env.local; review the ideas before launch
+   ```
+   With Neon preview branches, run `db:migrate` against each new branch, or let branches
+   inherit from a parent that is already migrated.
+4. **AI Gateway.** In the Vercel dashboard, enable *AI Gateway* for the team. Deployed
+   functions authenticate with OIDC, so no key is needed. The gateway needs a credit card
+   on file, and many models (e.g. Anthropic ones) need prepaid AI Gateway credits: the
+   free tier only allows a few small models. Set `LLM_MODEL` in Production, Preview and
+   Development (currently `google/gemini-2.5-flash`). Gateway ids use a dot in the
+   version, e.g. `anthropic/claude-sonnet-5.5`.
+   Set a spend limit on the gateway budget (there is no sign-in, so this caps abuse
+   together with `RATE_LIMIT_PER_HOUR`).
+5. **Google Docs export (optional).** In Google Cloud Console: create a project, enable
+   the *Google Drive API*, configure the OAuth consent screen (scope
+   `https://www.googleapis.com/auth/drive.file`, which is non-sensitive; while in testing
+   mode, add your test users), and create an *OAuth client ID* of type *Web application*.
+   Add each site origin under *Authorized JavaScript origins* (production domain, and
+   any preview domain you test on; Google does not accept wildcards). Set
+   `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in Vercel and redeploy.
+6. **Deploy a preview** (push a branch or `vercel deploy`) and run the smoke test below.
+
+### Preview smoke test (real LLM)
+
+Costs a few LLM calls. Replace `$URL` with the preview URL. Preview deploys may be
+behind Vercel Authentication; use a bypass token or test in the browser while signed in.
+
+```bash
+curl -s -X POST $URL/api/ideas -H 'content-type: application/json' \
+  -d '{"topic":"חברות בגן","age":"6-8"}'                        # 3 ideas in Hebrew (free topic: real LLM call)
+curl -s -X POST $URL/api/story -H 'content-type: application/json' \
+  -d '{"topic":"חברות בגן","idea":{"title":"<first idea title>"},"age":"6-8","sessionId":"smoke-1"}'
+curl -s -X POST $URL/api/revise -H 'content-type: application/json' \
+  -d '{"versionId":"<versionId>","request":"קצר יותר","age":"6-8","sessionId":"smoke-1"}'
+curl -s -o story.docx -w '%{http_code} %{content_type}\n' -X POST $URL/api/export/docx \
+  -H 'content-type: application/json' -d '{"versionId":"<new versionId>","sessionId":"smoke-1"}'
+```
+
+Then, in a phone-sized browser window: weekly chip → idea → story → "קצר יותר" →
+export to Word (open it: text runs right to left) and, if configured, Google Docs
+(the green bar links to the new doc).
+
+### Preview verification log
+
+Record each real-LLM preview check here.
+
+| Date | Preview URL | Model | Result |
+| --- | --- | --- | --- |
+| 2026-11-25 | https://parashonet-lb4pnapex-itamarcos-projects.vercel.app | `openai/gpt-4.1-nano` (Preview `LLM_MODEL`; the team's AI Gateway is on the free tier) | Pass. ideas 200 in 4.0 s (3 Hebrew ideas, free topic, not cached) · story 200 in 7.6 s (version 1, 4 paragraphs, 92 words, talk/draw/game) · revise "קצר יותר" 200 in 2.8 s (version 2, 45 words) · docx 200 in 1.0 s (valid .docx, Hebrew text). Nano's Hebrew has some odd words and the story is shorter than ~150 words: rerun on Sonnet 5.5 after adding AI Gateway credits. |
+
+## Project layout
+
+| Path | What |
+| --- | --- |
+| `app/page.tsx`, `components/chat`, `components/story`, `components/layout` | Chat flow (phone) and split view with version history (desktop) |
+| `app/api/*` | `ideas`, `story`, `revise`, `export/docx`, `export/gdoc` |
+| `lib/llm` | AI Gateway client (the only provider-specific file), prompts, schemas, mock |
+| `lib/topics.ts`, `lib/cache.ts`, `lib/rateLimit.ts` | Topic normalisation (hebcal), cache keys and storage, per-IP limit |
+| `lib/export` | RTL .docx builder and Google Drive upload |
+| `db/` | Drizzle schema and migrations |
+| `scripts/seed-ideas.ts` | Pre-generates idea sets for every portion and holiday |
+| `e2e/` | Playwright flows |

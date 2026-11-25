@@ -1,0 +1,33 @@
+# deps
+node_modules/
+.pnp*
+
+# next
+.next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# env
+.env*
+!.env.example
+
+# tests
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# vercel
+.vercel
+
+# misc
+.DS_Store
+*.log
+.claude/settings.local.json
+.env*.local
+
+# vitest reports
+.vitest/

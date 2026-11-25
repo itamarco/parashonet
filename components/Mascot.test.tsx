@@ -6,7 +6,7 @@ import { Mascot } from "@/components/Mascot";
 describe("Mascot", () => {
   it("renders the book mascot as a labelled image at 48px", () => {
     render(<Mascot />);
-    const svg = screen.getByRole("img", { name: "ספרון, הדמות של האפליקציה" });
+    const svg = screen.getByRole("img", { name: "לוגו האפליקציה" });
     expect(svg.getAttribute("width")).toBe("48");
     expect(svg.getAttribute("class")).toBeNull();
   });

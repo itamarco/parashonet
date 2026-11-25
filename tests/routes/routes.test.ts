@@ -108,7 +108,7 @@ describe("POST /api/ideas", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }));
     expect(res.status).toBe(502);
-    expect((await json(res)).error).toContain("ספרון");
+    expect((await json(res)).error).toContain("לא הצלחנו לכתוב");
 
     await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }));
     expect(llm.generateIdeas).toHaveBeenCalledTimes(2);

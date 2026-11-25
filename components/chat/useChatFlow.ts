@@ -4,7 +4,6 @@ import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { Age } from "@/lib/cache";
 import {
   ageChangeRequest,
-  DEFAULT_AGE_CHANGE_MESSAGE,
   flowReducer,
   initialState,
   sendAction,
@@ -64,18 +63,24 @@ export function useChatFlow() {
     return after;
   }, []);
 
-  // Age-change message from /admin; the default until it loads (or if it fails).
-  const ageMessage = useRef(DEFAULT_AGE_CHANGE_MESSAGE);
-  useEffect(() => {
-    fetch("/api/chat-settings")
+  // Age-change message from /admin (database only). Loaded on mount; a failed load is retried on the next age change.
+  const ageMessage = useRef<Promise<string | null> | null>(null);
+  const loadAgeMessage = useCallback((): Promise<string | null> => {
+    ageMessage.current ??= fetch("/api/chat-settings")
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { ageChangeMessage?: unknown } | null) => {
-        if (typeof data?.ageChangeMessage === "string" && data.ageChangeMessage.trim()) {
-          ageMessage.current = data.ageChangeMessage;
-        }
-      })
-      .catch(() => {});
+      .then((data: { ageChangeMessage?: unknown } | null) =>
+        typeof data?.ageChangeMessage === "string" && data.ageChangeMessage.trim() ? data.ageChangeMessage : null,
+      )
+      .catch(() => null)
+      .then((message) => {
+        if (!message) ageMessage.current = null;
+        return message;
+      });
+    return ageMessage.current;
   }, []);
+  useEffect(() => {
+    void loadAgeMessage();
+  }, [loadAgeMessage]);
 
   const submitTopic = useCallback(
     async (text: string) => {
@@ -144,9 +149,13 @@ export function useChatFlow() {
   const setAge = useCallback(
     (age: Age) => {
       const s = apply({ type: "setAge", age });
-      if (s?.step === "story") void requestRevision(ageChangeRequest(ageMessage.current, age));
+      if (s?.step !== "story") return;
+      void loadAgeMessage().then((message) => {
+        if (message) void requestRevision(ageChangeRequest(message, age));
+        else console.error("Age-change message is unavailable; the story was not revised.");
+      });
     },
-    [apply, requestRevision],
+    [apply, requestRevision, loadAgeMessage],
   );
 
   /** Composer and chips: the same text means a topic, an idea or a change depending on the step. */

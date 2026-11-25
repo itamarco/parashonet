@@ -12,12 +12,12 @@ export type ComposerProps = {
   placeholder: string;
   disabled: boolean;
   onSend: (text: string) => void;
-  /** Shown before the text field (the age dropdown). */
+  /** Shown on its own row above the text field (the age dropdown). */
   leading?: ReactNode;
   className?: string;
 };
 
-/** Quick-reply chips above a text field with a send button (and an optional leading control). */
+/** Quick-reply chips above a text field with a send button (and an optional control row above them). */
 export function Composer({ chips, placeholder, disabled, onSend, leading, className }: ComposerProps) {
   const [draft, setDraft] = useState("");
 
@@ -45,8 +45,8 @@ export function Composer({ chips, placeholder, disabled, onSend, leading, classN
           ))}
         </div>
       )}
+      {leading && <div className={styles.leading}>{leading}</div>}
       <form className={styles.form} onSubmit={submit}>
-        {leading}
         <label htmlFor="composer" className="visually-hidden">
           הודעה
         </label>

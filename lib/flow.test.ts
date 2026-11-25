@@ -5,7 +5,6 @@ import {
   ageChangeRequest,
   canChangeAge,
   chipsFor,
-  DEFAULT_AGE_CHANGE_MESSAGE,
   flowReducer,
   initialState,
   loadingTextFor,
@@ -96,7 +95,7 @@ describe("flowReducer", () => {
   });
 
   it("builds the age-change request from the template", () => {
-    expect(ageChangeRequest(DEFAULT_AGE_CHANGE_MESSAGE, "9-12")).toBe("התאם את התוכן לגילאי 9–12");
+    expect(ageChangeRequest("התאם את התוכן לגילאי {{age}}", "9-12")).toBe("התאם את התוכן לגילאי 9–12");
     expect(ageChangeRequest("גיל {{age}}, גיל {{age}} ", "3-5")).toBe("גיל 3–5, גיל 3–5");
   });
 
@@ -203,8 +202,8 @@ describe("selectors", () => {
   it("gives step-specific placeholders and loading text", () => {
     expect(placeholderFor(initialState())).toBe("פרשה, חג או נושא…");
     expect(placeholderFor(run(...toStory))).toBe("מה לשנות בסיפור?");
-    expect(loadingTextFor(run(toStory[0]))).toBe("ספרון חושב על רעיונות…");
-    expect(loadingTextFor(run(toStory[0], toStory[1], toStory[2]))).toBe("ספרון כותב את הסיפור…");
+    expect(loadingTextFor(run(toStory[0]))).toBe("חושבים על רעיונות…");
+    expect(loadingTextFor(run(toStory[0], toStory[1], toStory[2]))).toBe("כותבים את הסיפור…");
   });
 
   it("labels the topic tag", () => {

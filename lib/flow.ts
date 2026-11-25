@@ -12,10 +12,7 @@ export const AGE_ORDER: readonly Age[] = ["3-5", "6-8", "9-12"];
 export const AGE_LABEL: Record<Age, string> = { "3-5": "3–5", "6-8": "6–8", "9-12": "9–12" };
 export const DEFAULT_AGE: Age = "6-8";
 
-/** Sent as a change request when the age changes after the story is written. Admins can override it in /admin. */
-export const DEFAULT_AGE_CHANGE_MESSAGE = "התאם את התוכן לגילאי {{age}}";
-
-/** The age-change request for `age`, e.g. "התאם את התוכן לגילאי 9–12". */
+/** The age-change request for `age` from the /admin template, e.g. "התאם את התוכן לגילאי 9–12". */
 export function ageChangeRequest(template: string, age: Age): string {
   return template.replaceAll("{{age}}", AGE_LABEL[age]).trim();
 }
@@ -235,16 +232,16 @@ export function placeholderFor(state: FlowState): string {
     case "ideas":
       return "או כתבו רעיון משלכם…";
     case "writing":
-      return "ספרון כותב…";
+      return "כותבים…";
     case "story":
       return "מה לשנות בסיפור?";
   }
 }
 
 export function loadingTextFor(state: FlowState): string {
-  if (state.step === "ideas") return "ספרון חושב על רעיונות…";
-  if (state.step === "writing") return "ספרון כותב את הסיפור…";
-  return "ספרון מעדכן את הסיפור…";
+  if (state.step === "ideas") return "חושבים על רעיונות…";
+  if (state.step === "writing") return "כותבים את הסיפור…";
+  return "מעדכנים את הסיפור…";
 }
 
 /** Composer text maps to a different action per step. */

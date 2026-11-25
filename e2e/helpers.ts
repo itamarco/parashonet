@@ -18,7 +18,7 @@ export const IDEA = /המתנה של יעקב/;
 /** Greeting → weekly chip → first idea; resolves when the story is on screen. */
 export async function reachStory(page: Page, storyTestId: "story-card" | "story-document") {
   await page.goto("/");
-  await expect(page.getByText("שבת שלום! אני ספרון")).toBeVisible();
+  await expect(page.getByText("שבת שלום!")).toBeVisible();
   await weeklyChip(page).click();
   await page.getByRole("button", { name: IDEA }).click();
   const story = page.getByTestId(storyTestId);

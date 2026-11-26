@@ -1,8 +1,9 @@
 import type { ReactNode, Ref } from "react";
-import type { Activity, Story } from "@/lib/llm/schemas";
+import type { Story } from "@/lib/llm/schemas";
 
 const INK = "#2B2160";
-const ACTIVITY_BG: Record<Activity["kind"], string> = { talk: "#8FD3FF", draw: "#FFB3A8", game: "#BDEBB8" };
+/** Icon background per position, so the three games look different. */
+const ACTIVITY_BG = ["#8FD3FF", "#FFB3A8", "#BDEBB8"];
 
 /** Wide version of the story scene (desktop). From the mockup. */
 export function WideScene() {
@@ -26,33 +27,9 @@ export function WideScene() {
   );
 }
 
-function ActivityIcon({ kind }: { kind: Activity["kind"] }) {
-  const p = {
-    width: 24,
-    height: 24,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: INK,
-    strokeWidth: 2.2,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    "aria-hidden": true,
-  };
-  if (kind === "talk")
-    return (
-      <svg {...p}>
-        <path d="M4 5h16v11H9l-5 4z" />
-      </svg>
-    );
-  if (kind === "draw")
-    return (
-      <svg {...p}>
-        <path d="M4 20l1-5L16 4l4 4L9 19z" />
-        <path d="M13 7l4 4" />
-      </svg>
-    );
+function GameIcon() {
   return (
-    <svg {...p}>
+    <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <rect x="4" y="4" width="16" height="16" rx="4" />
       <circle cx="9" cy="9" r="1.2" fill={INK} />
       <circle cx="15" cy="15" r="1.2" fill={INK} />
@@ -85,8 +62,8 @@ export function StoryDocument({ story, ref }: { story: Story; ref?: Ref<HTMLElem
           <div className="story-doc__grid">
             {story.activities.map((a, i) => (
               <div key={i} className="story-doc__activity" data-testid="activity">
-                <span className="story-doc__activity-icon" style={{ background: ACTIVITY_BG[a.kind] }}>
-                  <ActivityIcon kind={a.kind} />
+                <span className="story-doc__activity-icon" style={{ background: ACTIVITY_BG[i % ACTIVITY_BG.length] }}>
+                  <GameIcon />
                 </span>
                 <span className="story-doc__activity-name">{a.title}</span>
                 <span className="story-doc__activity-text">{a.text}</span>

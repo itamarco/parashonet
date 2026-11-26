@@ -56,7 +56,7 @@ describe("Card and Tag", () => {
 describe("LoadingDots", () => {
   it("shows three dots and a status label", () => {
     const { container } = render(<LoadingDots />);
-    expect(screen.getByRole("status").textContent).toContain("ספרון כותב");
+    expect(screen.getByRole("status").textContent).toContain("כותבים");
     expect(container.querySelectorAll(".dot")).toHaveLength(3);
   });
 });
@@ -65,8 +65,9 @@ describe("AppHeader", () => {
   it("shows the title, subtitle, mascot and actions", () => {
     render(<AppHeader actions={<Button>גיל 6–8</Button>} />);
     expect(screen.getByRole("heading", { level: 1, name: "מעשה בפרשה" })).toBeTruthy();
-    expect(screen.getByText("סיפורים קטנים לשבת")).toBeTruthy();
-    expect(screen.getByRole("img", { name: /ספרון/ })).toBeTruthy();
+    expect(screen.getByText(/סיפורים קטנים לשבת/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "לזכר ינון כהן" }).getAttribute("href")).toBe("#memorial");
+    expect(screen.getByRole("img", { name: /לוגו האפליקציה/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "גיל 6–8" })).toBeTruthy();
   });
 });

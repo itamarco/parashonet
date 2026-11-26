@@ -7,7 +7,7 @@ test("split view: chat panel on the right, story document on the left", async ({
   await page.goto("/");
   const chat = page.getByRole("region", { name: "שיחה" });
   const story = page.getByRole("region", { name: "הסיפור" });
-  await expect(chat.getByText("מדברים עם ספרון")).toBeVisible();
+  await expect(chat.getByText("סיפור לשבת")).toBeVisible();
   await expect(story.getByTestId("story-placeholder")).toBeVisible();
 
   const chatBox = (await chat.boundingBox())!;

@@ -193,6 +193,10 @@
   margin: 0;
 }
 
+.leading {
+  display: flex;
+}
+
 .ageField {
   position: relative;
   flex-shrink: 0;

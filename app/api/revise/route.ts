@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getDb } from "@/db";
-import { ageField, ApiError, callLlm, enforceRateLimit, handle, MESSAGES, readBody, sessionIdField } from "@/lib/api";
+import { ageField, ApiError, callLlm, enforceNotBot, enforceRateLimit, handle, MESSAGES, readBody, sessionIdField } from "@/lib/api";
 import { createVersion, getVersion } from "@/lib/cache";
 import { reviseStory } from "@/lib/llm/client";
 import type { Story } from "@/lib/llm/schemas";
@@ -20,6 +20,7 @@ const Body = z.object({
  */
 export async function POST(req: Request): Promise<Response> {
   return handle(async () => {
+    await enforceNotBot();
     const { versionId, request, age, sessionId } = await readBody(req, Body);
     const db = await getDb();
 
@@ -27,7 +28,7 @@ export async function POST(req: Request): Promise<Response> {
     if (!parent || parent.sessionId !== sessionId) throw new ApiError(404, MESSAGES.versionNotFound);
 
     await enforceRateLimit(db, req);
-    const story = await callLlm(() => reviseStory(parent.story, request, age));
+    const story = await callLlm(() => reviseStory(parent.story, request, age, { sessionId }));
     const version = await createVersion(db, { sessionId, parent, story, changeRequest: request });
     return Response.json({ versionId: version.id, version: version.version, story });
   });

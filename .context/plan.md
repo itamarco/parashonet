@@ -19,7 +19,7 @@ i will deploy it using Vercel, save cache with Neon DB and you will offer me a s
 
 ## Summary
 
-A Hebrew RTL Next.js app where a parent chats with ספרון to get three story ideas, a story with activities, and revisions. Results are cached in Neon Postgres, so only free-text topics and change requests call the LLM. LLM calls go through the Vercel AI SDK and AI Gateway (Claude Sonnet 5.5) and return structured output. Export is copy, Word (.docx) and Google Docs.
+A Hebrew RTL Next.js app where a parent chats to get three story ideas, a story with activities, and revisions. Results are cached in Neon Postgres, so only free-text topics and change requests call the LLM. LLM calls go through the Vercel AI SDK and AI Gateway (Claude Sonnet 5.5) and return structured output. Export is copy, Word (.docx) and Google Docs.
 
 ## Context
 
@@ -62,7 +62,7 @@ A Hebrew RTL Next.js app where a parent chats with ספרון to get three story
 
 ### UI shell and design system
 
-RTL layout, fonts, colour tokens, sticker-style buttons and cards, ספרון mascot SVG, loading dots
+RTL layout, fonts, colour tokens, sticker-style buttons and cards, mascot SVG, loading dots
 
 Files: `app/layout.tsx`, `app/globals.css`, `components/ui/*`, `components/Mascot.tsx`
 

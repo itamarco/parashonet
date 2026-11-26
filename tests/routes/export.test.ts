@@ -55,6 +55,21 @@ describe("POST /api/export/docx", () => {
   });
 });
 
+describe("export rate limit", () => {
+  it("returns 429 once an IP exceeds EXPORT_LIMIT_PER_HOUR, counted apart from LLM calls", async () => {
+    vi.stubEnv("EXPORT_LIMIT_PER_HOUR", "2");
+    const body = { versionId, sessionId: SESSION };
+    const ip = "198.51.100.30";
+    expect((await docxRoute.POST(post("/api/export/docx", body, ip))).status).toBe(200);
+    expect((await docxRoute.POST(post("/api/export/docx", body, ip))).status).toBe(200);
+    const res = await docxRoute.POST(post("/api/export/docx", body, ip));
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect((await gdocRoute.POST(post("/api/export/gdoc", { ...body, accessToken: TOKEN }, ip))).status).toBe(429);
+    vi.unstubAllEnvs();
+  });
+});
+
 describe("POST /api/export/gdoc", () => {
   /** Captures everything written to the console during a call. */
   function captureConsole() {

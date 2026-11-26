@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { isAdmin } from "@/lib/admin";
 import { errorResponse, handle, readBody } from "@/lib/api";
-import { DEFAULT_PROMPTS, missingPlaceholders, PROMPT_FIELDS } from "@/lib/llm/prompts";
+import { missingPlaceholders, PROMPT_FIELDS } from "@/lib/llm/prompts";
 import { loadPrompts, savePrompts } from "@/lib/llm/promptStore";
 
 const template = z.string().trim().min(1).max(20_000);
@@ -23,10 +23,10 @@ function unauthorized(): Response {
 
 async function current(): Promise<Response> {
   const prompts = await loadPrompts(await getDb());
-  return Response.json({ prompts, defaults: DEFAULT_PROMPTS, fields: PROMPT_FIELDS });
+  return Response.json({ prompts, fields: PROMPT_FIELDS });
 }
 
-/** GET → {prompts, defaults, fields} for the admin panel. */
+/** GET → {prompts, fields} for the admin panel. */
 export async function GET(req: Request): Promise<Response> {
   return handle(async () => (isAdmin(req) ? current() : unauthorized()));
 }

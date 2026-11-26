@@ -71,7 +71,7 @@ async function reachVersion2() {
 describe("DesktopView", () => {
   it("shows the chat panel and the story side by side, with a placeholder before the story", () => {
     render(<ChatApp weekly={weekly} />);
-    expect(within(chat()).getByText("מדברים עם ספרון")).toBeTruthy();
+    expect(within(chat()).getByText("סיפור לשבת")).toBeTruthy();
     expect(within(storySection()).getByTestId("story-placeholder")).toBeTruthy();
     expect(screen.getByRole("button", { name: "סיפור חדש" }).textContent).toContain("סיפור חדש");
     // Chat panel comes first in the DOM (right side in RTL, top when wrapped).

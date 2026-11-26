@@ -42,6 +42,8 @@ export default defineConfig({
       LLM_MOCK: "1",
       DATABASE_URL: "pglite:memory",
       RATE_LIMIT_PER_HOUR: "10000",
+      LLM_DAILY_LIMIT: "100000",
+      EXPORT_LIMIT_PER_HOUR: "10000",
       // A fake client id shows the Google button; tests block the Google script.
       NEXT_PUBLIC_GOOGLE_CLIENT_ID: "e2e-client.apps.googleusercontent.com",
     },

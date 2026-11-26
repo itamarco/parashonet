@@ -8,7 +8,7 @@ type MascotProps = {
 
 const INK = "#2B2160";
 
-/** ספרון, the app mascot: an open book with a face. Ported from docs/mockup.html. */
+/** The app logo: an open book with a face. Ported from docs/mockup.html. */
 export function Mascot({ variant = "book", size, wiggle = false, className }: MascotProps) {
   const classes = [wiggle ? "wiggle" : "", className ?? ""].filter(Boolean).join(" ") || undefined;
 
@@ -41,7 +41,7 @@ export function Mascot({ variant = "book", size, wiggle = false, className }: Ma
       height={s}
       viewBox="0 0 48 48"
       role="img"
-      aria-label="ספרון, הדמות של האפליקציה"
+      aria-label="לוגו האפליקציה"
       className={classes}
       style={{ flexShrink: 0 }}
     >

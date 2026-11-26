@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getDb } from "@/db";
-import { ApiError, handle, loadOwnedVersion, MESSAGES, readBody } from "@/lib/api";
+import { ApiError, enforceExportRateLimit, handle, loadOwnedVersion, MESSAGES, readBody } from "@/lib/api";
 import { buildStoryDocx } from "@/lib/export/docx";
 import { createGoogleDoc, DriveError } from "@/lib/export/gdoc";
 import { ExportBody } from "@/lib/export/request";
@@ -16,7 +16,9 @@ const Body = ExportBody.extend({
 export async function POST(req: Request): Promise<Response> {
   return handle(async () => {
     const { versionId, sessionId, accessToken, topicLabel, ageLabel } = await readBody(req, Body);
-    const version = await loadOwnedVersion(await getDb(), versionId, sessionId);
+    const db = await getDb();
+    await enforceExportRateLimit(db, req);
+    const version = await loadOwnedVersion(db, versionId, sessionId);
     const docx = await buildStoryDocx(version.story, { topicLabel, ageLabel });
 
     try {

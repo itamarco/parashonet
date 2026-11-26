@@ -12,7 +12,7 @@ import { Mascot } from "@/components/Mascot";
 import { SavedBanner } from "@/components/story/SavedBanner";
 import { StoryDocument, StoryPlaceholder } from "@/components/story/StoryDocument";
 import { StoryToolbar } from "@/components/story/StoryToolbar";
-import { LoadingDots } from "@/components/ui";
+import { AppSubtitle, LoadingDots } from "@/components/ui";
 import { AGE_LABEL, canChangeAge, chipsFor, loadingTextFor, placeholderFor, topicTag, versionCounter, viewedVersion } from "@/lib/flow";
 import type { Topic } from "@/lib/topics";
 
@@ -62,7 +62,7 @@ export function DesktopView({ flow, weekly }: { flow: ChatFlow; weekly: Topic | 
           <Mascot size={56} wiggle />
           <div className="app-header__titles desk__titles">
             <h1 className="app-header__title">מעשה בפרשה</h1>
-            <span className="app-header__subtitle">סיפורים קטנים לשבת</span>
+            <AppSubtitle />
           </div>
           <HeaderActions flow={flow} wide />
         </div>
@@ -70,7 +70,7 @@ export function DesktopView({ flow, weekly }: { flow: ChatFlow; weekly: Topic | 
 
       <main className="desk__main">
         <section className="desk__chat" aria-label="שיחה">
-          <div className="desk__chat-title">מדברים עם ספרון</div>
+          <div className="desk__chat-title">סיפור לשבת</div>
           <ChatThread flow={flow} ref={threadRef} className="desk__thread" onJumpToStory={toStory} />
           <Composer
             key={state.run}
@@ -108,7 +108,7 @@ export function DesktopView({ flow, weekly }: { flow: ChatFlow; weekly: Topic | 
                   <LoadingDots label={loadingTextFor(state)} /> {loadingTextFor(state)}
                 </p>
               ) : (
-                <p className="story-doc__hint">הסיפור יופיע כאן. בחרו פרשה, חג או נושא בשיחה עם ספרון.</p>
+                <p className="story-doc__hint">הסיפור יופיע כאן. בחרו פרשה, חג או נושא בשיחה.</p>
               )}
             </StoryPlaceholder>
           )}

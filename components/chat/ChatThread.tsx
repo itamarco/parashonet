@@ -27,7 +27,7 @@ export function ChatThread({ flow, story, onJumpToStory, className, ref }: ChatT
   return (
     <div className={className ?? styles.thread} ref={ref} aria-live="polite" data-testid="thread">
       <BotBubble>
-        <div className={styles.botTitle}>שבת שלום! אני ספרון</div>
+        <div className={styles.botTitle}>שבת שלום!</div>
         <div>לאיזו פרשה / חג או נושא הסיפור מיועד?</div>
       </BotBubble>
 

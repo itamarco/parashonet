@@ -1,6 +1,6 @@
 # מעשה בפרשה
 
-A Hebrew, right-to-left web app where a parent chats with ספרון to get three story
+A Hebrew, right-to-left web app where a parent chats to get three story
 ideas for the weekly portion, a holiday or any topic, then a short story with three
 activities, revisions, and export to Word or Google Docs.
 
@@ -15,6 +15,8 @@ Next.js (App Router) on Vercel · Neon Postgres (Drizzle) · Vercel AI SDK throu
 | `AI_GATEWAY_API_KEY` | local only | locally, yes | AI Gateway key for local runs. On Vercel, the gateway uses the project's OIDC token automatically: leave it unset there. |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Vercel + local | no | Google OAuth client id for Google Docs export. Empty: the export sheet offers Word only. Read at build time, so redeploy after changing it. |
 | `RATE_LIMIT_PER_HOUR` | Vercel + local | no | LLM calls per IP per hour. Default 20. |
+| `LLM_DAILY_LIMIT` | Vercel + local | no | LLM calls per day for the whole site. Default 500. |
+| `EXPORT_LIMIT_PER_HOUR` | Vercel + local | no | Word/Google Docs exports per IP per hour. Default 60. |
 | `ADMIN_PASSWORD` | Vercel + local | no | Password for `/admin`, where the LLM prompts (system, ideas, story, revise) are edited. Unset: the admin panel is disabled. Changing it logs out existing admin sessions. |
 | `LLM_MOCK` | local / tests | no | `1` returns the fixed וישלח sample with no LLM calls. Never set it on Vercel. |
 
@@ -22,9 +24,10 @@ See [`.env.example`](./.env.example).
 
 ## Prompt admin
 
-`/admin` edits the four LLM prompts (system, ideas, story, revise). Log in with `ADMIN_PASSWORD`.
-Edits are stored in the `prompt_settings` table and used by the next LLM call; a prompt set
-back to its default removes the override, so the default in `lib/llm/prompts.ts` applies again.
+`/admin` edits the LLM prompts (system, ideas, story, revise) and the age-change message. Log in
+with `ADMIN_PASSWORD`. The `prompt_settings` table is the only source of prompts: there are no
+defaults in code. Migration `0002_seed_prompts` seeds the initial text (it keeps rows that already
+exist); a missing row makes the LLM calls fail. Edits are used by the next LLM call.
 Templates use `{{placeholders}}` (listed on the page); required ones are checked on save.
 Ideas and stories already in the cache are not regenerated.
 
@@ -77,7 +80,9 @@ No test needs Neon, an LLM key or the network.
    Development (currently `google/gemini-2.5-flash`). Gateway ids use a dot in the
    version, e.g. `anthropic/claude-sonnet-5.5`.
    Set a spend limit on the gateway budget (there is no sign-in, so this caps abuse
-   together with `RATE_LIMIT_PER_HOUR`).
+   together with `RATE_LIMIT_PER_HOUR` and `LLM_DAILY_LIMIT`).
+   Vercel BotID guards `/api/ideas`, `/api/story` and `/api/revise` (see
+   `instrumentation-client.ts`); it runs on Vercel only, and needs no setup.
 5. **Google Docs export (optional).** In Google Cloud Console: create a project, enable
    the *Google Drive API*, configure the OAuth consent screen (scope
    `https://www.googleapis.com/auth/drive.file`, which is non-sensitive; while in testing

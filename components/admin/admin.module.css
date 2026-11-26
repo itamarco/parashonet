@@ -19,6 +19,12 @@
   margin: 0;
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .login {
   display: flex;
   flex-direction: column;

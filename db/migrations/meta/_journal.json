@@ -15,6 +15,20 @@
       "when": 1795625144306,
       "tag": "0001_prompt_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795628800080,
+      "tag": "0002_seed_prompts",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795671455136,
+      "tag": "0003_games_only_activities",
+      "breakpoints": true
     }
   ]
 }

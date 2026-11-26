@@ -1,33 +1,37 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
+import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { promptSettings } from "@/db/schema";
-import { createTestDb } from "@/tests/db";
-import { DEFAULT_PROMPTS } from "./prompts";
+import { createTestDb, seededPrompts } from "@/tests/db";
+import type { PromptTemplates } from "./prompts";
 import { loadPrompts, savePrompts } from "./promptStore";
 
 let db: Db;
 let client: PGlite;
+let seeded: PromptTemplates;
 
 beforeAll(async () => {
   ({ db, client } = await createTestDb());
+  seeded = await seededPrompts();
 });
 afterAll(async () => {
   await client.close();
 });
 
 describe("promptStore", () => {
-  it("returns the defaults when nothing is saved", async () => {
-    expect(await loadPrompts(db)).toEqual(DEFAULT_PROMPTS);
+  it("loads the prompts the migrations seed", async () => {
+    expect(await loadPrompts(db)).toEqual(seeded);
   });
 
-  it("saves overrides, updates them, and removes them when set back to the default", async () => {
+  it("saves and updates prompts", async () => {
     await savePrompts(db, { system: "one", ideas: "ideas {{topic}}" });
     await savePrompts(db, { system: "two" });
-    expect(await loadPrompts(db)).toEqual({ ...DEFAULT_PROMPTS, system: "two", ideas: "ideas {{topic}}" });
+    expect(await loadPrompts(db)).toEqual({ ...seeded, system: "two", ideas: "ideas {{topic}}" });
+  });
 
-    await savePrompts(db, { system: `${DEFAULT_PROMPTS.system}\n`, ideas: DEFAULT_PROMPTS.ideas });
-    expect(await loadPrompts(db)).toEqual(DEFAULT_PROMPTS);
-    expect(await db.select().from(promptSettings)).toEqual([]);
+  it("throws when a prompt is missing, with no fallback", async () => {
+    await db.delete(promptSettings).where(eq(promptSettings.key, "revise"));
+    await expect(loadPrompts(db)).rejects.toThrow("Missing prompts in prompt_settings: revise");
   });
 });

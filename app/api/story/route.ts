@@ -24,7 +24,7 @@ const Body = z.object({
  * Uses the cached story when there is one, then saves it as version 1 for this session.
  */
 export async function POST(req: Request): Promise<Response> {
-  return handle(async () => {
+  return handle(req, async () => {
     await enforceNotBot();
     const { topic: text, idea, age, sessionId } = await readBody(req, Body);
     const db = await getDb();

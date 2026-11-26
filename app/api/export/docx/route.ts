@@ -7,7 +7,7 @@ export const maxDuration = 60;
 
 /** POST {versionId, sessionId, topicLabel?, ageLabel?} → the story as an RTL .docx download. */
 export async function POST(req: Request): Promise<Response> {
-  return handle(async () => {
+  return handle(req, async () => {
     const { versionId, sessionId, topicLabel, ageLabel } = await readBody(req, ExportBody);
     const db = await getDb();
     await enforceExportRateLimit(db, req);

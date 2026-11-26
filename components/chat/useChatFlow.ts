@@ -17,6 +17,8 @@ import type { Idea } from "@/lib/llm/schemas";
 import type { Topic } from "@/lib/topics";
 import { postJson } from "./api";
 import { getSessionId } from "./session";
+import { fetchLogged } from "@/lib/clientRequest";
+import { logError } from "@/lib/logger";
 
 type IdeasResponse = { topic: Topic; ideas: Idea[] };
 
@@ -27,7 +29,8 @@ async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;
-  } catch {
+  } catch (error) {
+    logError("Clipboard API copy failed; trying the clipboard fallback", { error });
     const area = document.createElement("textarea");
     area.value = text;
     area.setAttribute("readonly", "");
@@ -38,10 +41,12 @@ async function copyText(text: string): Promise<boolean> {
     let ok = false;
     try {
       ok = document.execCommand("copy");
-    } catch {
+    } catch (error) {
+      logError("Clipboard fallback failed", { error });
       ok = false;
     }
     area.remove();
+    if (!ok) logError("Browser did not copy the story to the clipboard");
     return ok;
   }
 }
@@ -66,12 +71,15 @@ export function useChatFlow() {
   // Age-change message from /admin (database only). Loaded on mount; a failed load is retried on the next age change.
   const ageMessage = useRef<Promise<string | null> | null>(null);
   const loadAgeMessage = useCallback((): Promise<string | null> => {
-    ageMessage.current ??= fetch("/api/chat-settings")
+    ageMessage.current ??= fetchLogged("/api/chat-settings")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { ageChangeMessage?: unknown } | null) =>
         typeof data?.ageChangeMessage === "string" && data.ageChangeMessage.trim() ? data.ageChangeMessage : null,
       )
-      .catch(() => null)
+      .catch((error) => {
+        logError("Loading chat settings failed", { error });
+        return null;
+      })
       .then((message) => {
         if (!message) ageMessage.current = null;
         return message;
@@ -152,7 +160,7 @@ export function useChatFlow() {
       if (s?.step !== "story") return;
       void loadAgeMessage().then((message) => {
         if (message) void requestRevision(ageChangeRequest(message, age));
-        else console.error("Age-change message is unavailable; the story was not revised.");
+        else logError("Age-change message is unavailable; the story was not revised");
       });
     },
     [apply, requestRevision, loadAgeMessage],

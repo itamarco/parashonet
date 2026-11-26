@@ -1,0 +1,70 @@
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.trigger {
+  padding-inline: 12px;
+}
+
+.dialog {
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 24px;
+  overflow-y: auto;
+  background: var(--white);
+  color: var(--ink);
+  border: var(--border);
+  border-radius: 26px;
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog::backdrop {
+  background: rgba(43, 33, 96, 0.55);
+}
+
+.title {
+  margin: 0 0 16px;
+  font-family: var(--font-display);
+  font-size: 26px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form p {
+  margin: 0;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 140px;
+  resize: vertical;
+  border: var(--border);
+  border-radius: 16px;
+  padding: 12px;
+  background: var(--input-bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  outline-color: var(--coral);
+}
+
+.controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.error {
+  padding: 10px 12px;
+  background: #ffe3de;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+}

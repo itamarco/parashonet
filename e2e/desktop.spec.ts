@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { blockGoogle, reachStory } from "./helpers";
+import { feedbackTests } from "./feedback";
+
+feedbackTests();
 
 test.beforeEach(async ({ page }) => blockGoogle(page));
 

@@ -1,5 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { feedbackTests } from "./feedback";
+
+feedbackTests();
 import { blockGoogle, IDEA, reachStory, weeklyChip } from "./helpers";
 
 test.beforeEach(async ({ page }) => blockGoogle(page));

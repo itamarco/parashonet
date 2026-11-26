@@ -19,7 +19,7 @@ const Body = z.object({
  * Never cached: always calls the LLM and saves the result as version n+1.
  */
 export async function POST(req: Request): Promise<Response> {
-  return handle(async () => {
+  return handle(req, async () => {
     await enforceNotBot();
     const { versionId, request, age, sessionId } = await readBody(req, Body);
     const db = await getDb();

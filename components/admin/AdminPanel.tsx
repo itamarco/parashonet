@@ -4,6 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui";
 import type { PROMPT_FIELDS, PromptKey, PromptTemplates } from "@/lib/llm/prompts";
 import styles from "./admin.module.css";
+import { fetchLogged } from "@/lib/clientRequest";
+import { logError } from "@/lib/logger";
 
 const KEYS: PromptKey[] = ["system", "ideas", "story", "revise", "ageChange"];
 
@@ -11,13 +13,16 @@ type Data = { prompts: PromptTemplates; fields: typeof PROMPT_FIELDS };
 type State = { kind: "loading" } | { kind: "login"; error?: string } | { kind: "ready"; data: Data };
 
 async function errorText(res: Response): Promise<string> {
-  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  const body = (await res.json().catch((error) => {
+    logError("Admin API returned an invalid error response", { status: res.status, error });
+    return null;
+  })) as { error?: string } | null;
   return body?.error ?? `Request failed (${res.status}).`;
 }
 
 /** Loads the prompts; a 401 means the login form is shown. */
 async function fetchState(): Promise<State> {
-  const res = await fetch("/api/admin/prompts", { cache: "no-store" });
+  const res = await fetchLogged("/api/admin/prompts", { cache: "no-store" });
   if (res.ok) return { kind: "ready", data: (await res.json()) as Data };
   if (res.status === 401) return { kind: "login" };
   return { kind: "login", error: await errorText(res) };
@@ -35,7 +40,7 @@ export function AdminPanel() {
   }, []);
 
   async function logout() {
-    await fetch("/api/admin/logout", { method: "POST" });
+    await fetchLogged("/api/admin/logout", { method: "POST" });
     setState({ kind: "login" });
   }
 
@@ -68,7 +73,7 @@ function ClearCacheButton({ onLoggedOut }: { onLoggedOut: () => void }) {
     if (!window.confirm("Delete all cached ideas and stories? New requests will call the LLM again.")) return;
     setBusy(true);
     setStatus(null);
-    const res = await fetch("/api/admin/cache", { method: "DELETE" });
+    const res = await fetchLogged("/api/admin/cache", { method: "DELETE" });
     setBusy(false);
     if (res.status === 401) return onLoggedOut();
     if (!res.ok) return setStatus({ ok: false, text: await errorText(res) });
@@ -98,7 +103,7 @@ function LoginForm({ error, onLoggedIn }: { error?: string; onLoggedIn: () => Pr
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const res = await fetch("/api/admin/login", {
+    const res = await fetchLogged("/api/admin/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ password }),
@@ -144,7 +149,7 @@ function PromptEditor({
   async function save() {
     setBusy(true);
     setStatus(null);
-    const res = await fetch("/api/admin/prompts", {
+    const res = await fetchLogged("/api/admin/prompts", {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(draft),

@@ -28,12 +28,12 @@ async function current(): Promise<Response> {
 
 /** GET → {prompts, fields} for the admin panel. */
 export async function GET(req: Request): Promise<Response> {
-  return handle(async () => (isAdmin(req) ? current() : unauthorized()));
+  return handle(req, async () => (isAdmin(req) ? current() : unauthorized()));
 }
 
 /** PUT {system?, ideas?, story?, revise?, ageChange?} → saves the edits and returns the same as GET. */
 export async function PUT(req: Request): Promise<Response> {
-  return handle(async () => {
+  return handle(req, async () => {
     if (!isAdmin(req)) return unauthorized();
     const edits = await readBody(req, Body);
     const missing = Object.entries(missingPlaceholders(edits));

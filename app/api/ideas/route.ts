@@ -15,7 +15,7 @@ const Body = z.object({
 
 /** POST {topic, age} → {topic, age, ideas, cached}. Cache first; the LLM only on a miss. */
 export async function POST(req: Request): Promise<Response> {
-  return handle(async () => {
+  return handle(req, async () => {
     await enforceNotBot();
     const { topic: text, age } = await readBody(req, Body);
     const db = await getDb();

@@ -79,7 +79,7 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
         if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) close();
       }}
     >
-      <h2 id={titleId} className={styles.title}>נשמח לשמוע מכם</h2>
+      <h2 id={titleId} className={styles.title}>אשמח לשמוע מכם</h2>
       {sent ? (
         <div className={styles.form}>
           <p role="status">תודה! הפידבק נשלח בהצלחה.</p>
@@ -87,7 +87,7 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
         </div>
       ) : (
         <form className={styles.form} onSubmit={submit} aria-busy={busy}>
-          <label htmlFor={textId}>מה תרצו לשתף אותנו?</label>
+          <label htmlFor={textId}>מה תרצו לשתף?</label>
           <textarea
             id={textId}
             className={styles.textarea}

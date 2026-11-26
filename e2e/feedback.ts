@@ -8,9 +8,9 @@ export function feedbackTests() {
     const newStoryBox = (await page.getByRole("button", { name: "סיפור חדש" }).boundingBox())!;
     expect(feedbackBox.x).toBeGreaterThanOrEqual(newStoryBox.x + newStoryBox.width);
     await trigger.click();
-    const dialog = page.getByRole("dialog", { name: "נשמח לשמוע מכם" });
+    const dialog = page.getByRole("dialog", { name: "אשמח לשמוע מכם" });
     await expect(dialog).toBeInViewport();
-    const field = dialog.getByRole("textbox", { name: "מה תרצו לשתף אותנו?" });
+    const field = dialog.getByRole("textbox", { name: "מה תרצו לשתף?" });
     await expect(field).toBeFocused();
     await expect(dialog.getByRole("button", { name: "שליחת פידבק" })).toBeDisabled();
 

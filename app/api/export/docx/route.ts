@@ -1,5 +1,5 @@
 import { getDb } from "@/db";
-import { handle, loadOwnedVersion, readBody } from "@/lib/api";
+import { enforceExportRateLimit, handle, loadOwnedVersion, readBody } from "@/lib/api";
 import { buildStoryDocx, DOCX_MIME, docxFileName } from "@/lib/export/docx";
 import { ExportBody } from "@/lib/export/request";
 
@@ -9,7 +9,9 @@ export const maxDuration = 60;
 export async function POST(req: Request): Promise<Response> {
   return handle(async () => {
     const { versionId, sessionId, topicLabel, ageLabel } = await readBody(req, ExportBody);
-    const version = await loadOwnedVersion(await getDb(), versionId, sessionId);
+    const db = await getDb();
+    await enforceExportRateLimit(db, req);
+    const version = await loadOwnedVersion(db, versionId, sessionId);
     const bytes = await buildStoryDocx(version.story, { topicLabel, ageLabel });
     const name = docxFileName(version.story.title);
     return new Response(bytes as BodyInit, {

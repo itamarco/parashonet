@@ -22,7 +22,10 @@ vi.mock("@/lib/llm/client", async (importOriginal) => {
   };
 });
 
+vi.mock("botid/server", () => ({ checkBotId: vi.fn(async () => ({ isBot: false })) }));
+
 const llm = await import("@/lib/llm/client");
+const botid = await import("botid/server");
 const ideasRoute = await import("@/app/api/ideas/route");
 const storyRoute = await import("@/app/api/story/route");
 const reviseRoute = await import("@/app/api/revise/route");
@@ -239,5 +242,39 @@ describe("rate limit", () => {
     );
     expect(revise.status).toBe(429);
     expect(llm.reviseStory).not.toHaveBeenCalled();
+  });
+});
+
+describe("daily cap", () => {
+  it("returns 429 for every IP once the site-wide daily LLM cap is used up", async () => {
+    vi.stubEnv("LLM_DAILY_LIMIT", "2");
+    expect((await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }, "198.51.100.20"))).status).toBe(200);
+    expect((await ideasPOST(post("/api/ideas", { topic: "לך לך", age: "6-8" }, "198.51.100.21"))).status).toBe(200);
+
+    const res = await ideasPOST(post("/api/ideas", { topic: "וירא", age: "6-8" }, "198.51.100.22"));
+    expect(res.status).toBe(429);
+    expect((await json(res)).error).toContain("מחר");
+    expect(llm.generateIdeas).toHaveBeenCalledTimes(2);
+
+    // Cache hits still work.
+    expect((await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }, "198.51.100.23"))).status).toBe(200);
+  });
+});
+
+describe("bot check", () => {
+  it("is skipped off Vercel", async () => {
+    vi.mocked(botid.checkBotId).mockClear();
+    expect((await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }))).status).toBe(200);
+    expect(botid.checkBotId).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 on Vercel when BotID flags a bot, before any LLM call", async () => {
+    vi.stubEnv("VERCEL", "1");
+    vi.mocked(botid.checkBotId).mockResolvedValueOnce({ isBot: true } as Awaited<ReturnType<typeof botid.checkBotId>>);
+    const res = await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }));
+    expect(res.status).toBe(403);
+    expect(llm.generateIdeas).not.toHaveBeenCalled();
+
+    expect((await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }))).status).toBe(200);
   });
 });

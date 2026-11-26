@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getDb } from "@/db";
-import { ageField, callLlm, enforceRateLimit, handle, readBody, sessionIdField } from "@/lib/api";
+import { ageField, callLlm, enforceNotBot, enforceRateLimit, handle, readBody, sessionIdField } from "@/lib/api";
 import { createVersion, getStory, saveStory, storyKey } from "@/lib/cache";
 import { generateStory, modelName } from "@/lib/llm/client";
 import type { Story } from "@/lib/llm/schemas";
@@ -25,6 +25,7 @@ const Body = z.object({
  */
 export async function POST(req: Request): Promise<Response> {
   return handle(async () => {
+    await enforceNotBot();
     const { topic: text, idea, age, sessionId } = await readBody(req, Body);
     const db = await getDb();
     const topic = normaliseTopic(text);

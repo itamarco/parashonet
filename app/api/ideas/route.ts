@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getDb } from "@/db";
-import { ageField, callLlm, enforceRateLimit, handle, readBody } from "@/lib/api";
+import { ageField, callLlm, enforceNotBot, enforceRateLimit, handle, readBody } from "@/lib/api";
 import { getIdeaSet, ideaSetKey, saveIdeaSet } from "@/lib/cache";
 import { generateIdeas } from "@/lib/llm/client";
 import type { Idea } from "@/lib/llm/schemas";
@@ -16,6 +16,7 @@ const Body = z.object({
 /** POST {topic, age} → {topic, age, ideas, cached}. Cache first; the LLM only on a miss. */
 export async function POST(req: Request): Promise<Response> {
   return handle(async () => {
+    await enforceNotBot();
     const { topic: text, age } = await readBody(req, Body);
     const db = await getDb();
     const topic = normaliseTopic(text);

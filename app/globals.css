@@ -623,3 +623,83 @@ textarea::placeholder {
   align-items: center;
   padding: 0 6px;
 }
+
+/* ------------------------------------------------------------------------- */
+/* Memorial footer (components/layout/Memorial.tsx)                          */
+/* ------------------------------------------------------------------------- */
+
+.memorial {
+  padding: 40px 16px 56px;
+  border-top: 3px solid var(--ink);
+  background: var(--cream);
+}
+
+.memorial__card {
+  max-width: 880px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+}
+
+.memorial__frame {
+  flex: 0 0 auto;
+  width: min(320px, 80vw);
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 28px;
+  background: var(--white);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  cursor: pointer;
+  line-height: 0;
+}
+
+.memorial__frame:focus-visible {
+  outline: 3px solid var(--coral);
+  outline-offset: 3px;
+}
+
+.memorial__img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.memorial__text {
+  flex: 1 1 320px;
+  max-width: 480px;
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.memorial__text p {
+  margin: 0 0 10px;
+}
+
+.memorial__title {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1.2;
+  color: var(--title);
+}
+
+.memorial__title a {
+  color: inherit;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.memorial__title a:hover {
+  color: var(--coral);
+}
+
+.memorial__blessing {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 18px;
+}

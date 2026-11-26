@@ -213,6 +213,22 @@ textarea::placeholder {
   line-height: 1.3;
 }
 
+.app-header__memorial {
+  font-weight: 600;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 /* Loading dots */
 .dots {
   display: inline-flex;

@@ -4,13 +4,14 @@ import Image from "next/image";
 import { useState } from "react";
 import photo from "@/assets/inon.png";
 import sketch from "@/assets/inon-sketch.png";
+import { MEMORIAL_ID } from "@/components/ui";
 
 /** Page footer in memory of Inon Cohen. Tapping the picture swaps the sketch for the photo. */
 export function Memorial() {
   const [showPhoto, setShowPhoto] = useState(false);
 
   return (
-    <footer className="memorial" aria-labelledby="memorial-title">
+    <footer id={MEMORIAL_ID} className="memorial" aria-labelledby="memorial-title">
       <div className="memorial__card">
         <button
           type="button"

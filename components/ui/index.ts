@@ -1,4 +1,4 @@
-export { AppHeader } from "./AppHeader";
+export { AppHeader, AppSubtitle, MEMORIAL_ID } from "./AppHeader";
 export { Button } from "./Button";
 export type { ButtonProps, ButtonVariant } from "./Button";
 export { Card } from "./Card";

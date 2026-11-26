@@ -12,7 +12,7 @@ import { Mascot } from "@/components/Mascot";
 import { SavedBanner } from "@/components/story/SavedBanner";
 import { StoryDocument, StoryPlaceholder } from "@/components/story/StoryDocument";
 import { StoryToolbar } from "@/components/story/StoryToolbar";
-import { LoadingDots } from "@/components/ui";
+import { AppSubtitle, LoadingDots } from "@/components/ui";
 import { AGE_LABEL, canChangeAge, chipsFor, loadingTextFor, placeholderFor, topicTag, versionCounter, viewedVersion } from "@/lib/flow";
 import type { Topic } from "@/lib/topics";
 
@@ -62,7 +62,7 @@ export function DesktopView({ flow, weekly }: { flow: ChatFlow; weekly: Topic | 
           <Mascot size={56} wiggle />
           <div className="app-header__titles desk__titles">
             <h1 className="app-header__title">מעשה בפרשה</h1>
-            <span className="app-header__subtitle">סיפורים קטנים לשבת</span>
+            <AppSubtitle />
           </div>
           <HeaderActions flow={flow} wide />
         </div>

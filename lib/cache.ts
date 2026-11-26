@@ -43,6 +43,16 @@ export async function saveStory<T>(db: Db, entry: { key: string; story: T; model
   await db.insert(stories).values(entry).onConflictDoNothing({ target: stories.key });
 }
 
+/**
+ * Wipes the idea-set and story caches. Story versions are kept: they are user sessions, not cache.
+ * Returns how many rows were removed from each table.
+ */
+export async function clearCache(db: Db): Promise<{ ideaSets: number; stories: number }> {
+  const removedIdeas = await db.delete(ideaSets).returning({ key: ideaSets.key });
+  const removedStories = await db.delete(stories).returning({ key: stories.key });
+  return { ideaSets: removedIdeas.length, stories: removedStories.length };
+}
+
 export type StoryVersion<T> = {
   id: string;
   sessionId: string;

@@ -17,6 +17,8 @@ const login = await import("@/app/api/admin/login/route");
 const logout = await import("@/app/api/admin/logout/route");
 const prompts = await import("@/app/api/admin/prompts/route");
 const settings = await import("@/app/api/chat-settings/route");
+const cache = await import("@/app/api/admin/cache/route");
+const { getIdeaSet, saveIdeaSet } = await import("@/lib/cache");
 
 const PASSWORD = "etet7";
 const SEEDED: PromptTemplates = await seededPrompts();
@@ -131,5 +133,28 @@ describe("/api/admin/prompts", () => {
     expect((await prompts.PUT(req("PUT", cookie, { ageChange: "התאם לגיל" }))).status).toBe(400);
     expect((await prompts.PUT(req("PUT", cookie, { ageChange: `{{age}} ${"x".repeat(300)}` }))).status).toBe(400);
     expect(await loadPrompts(state.db!)).toEqual(SEEDED);
+  });
+});
+
+describe("/api/admin/cache", () => {
+  function del(cookie?: string): Request {
+    return new Request("http://localhost/api/admin/cache", {
+      method: "DELETE",
+      headers: cookie ? { cookie } : {},
+    });
+  }
+
+  it("requires a session", async () => {
+    await saveIdeaSet(state.db!, { key: "k|6-8", topic: "t", age: "6-8", ideas: [] });
+    expect((await cache.DELETE(del())).status).toBe(401);
+    expect(await getIdeaSet(state.db!, "k|6-8")).not.toBeNull();
+  });
+
+  it("wipes the cache and returns the removed counts", async () => {
+    await saveIdeaSet(state.db!, { key: "k|6-8", topic: "t", age: "6-8", ideas: [] });
+    const res = await cache.DELETE(del(await sessionCookie()));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ideaSets: 1, stories: 0 });
+    expect(await getIdeaSet(state.db!, "k|6-8")).toBeNull();
   });
 });

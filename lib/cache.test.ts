@@ -3,6 +3,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import type { Db } from "@/db";
 import { createTestDb } from "@/tests/db";
 import {
+  clearCache,
   createVersion,
   getIdeaSet,
   getStory,
@@ -66,6 +67,21 @@ describe("idea sets and stories", () => {
     await saveStory(db, { key, story, model: "mock" });
     await saveStory(db, { key, story: { title: "other" }, model: "mock" });
     expect(await getStory(db, key)).toEqual(story);
+  });
+});
+
+describe("clearCache", () => {
+  it("removes idea sets and stories but keeps story versions", async () => {
+    await saveIdeaSet(db, { key: "a|6-8", topic: "a", age: "6-8", ideas: [] });
+    await saveIdeaSet(db, { key: "b|3-5", topic: "b", age: "3-5", ideas: [] });
+    await saveStory(db, { key: "a|6-8|x", story: {}, model: "mock" });
+    const v1 = await createVersion(db, { sessionId: "s1", story: { title: "v1" } });
+
+    expect(await clearCache(db)).toEqual({ ideaSets: 2, stories: 1 });
+    expect(await getIdeaSet(db, "a|6-8")).toBeNull();
+    expect(await getStory(db, "a|6-8|x")).toBeNull();
+    expect(await getVersion(db, v1.id)).not.toBeNull();
+    expect(await clearCache(db)).toEqual({ ideaSets: 0, stories: 0 });
   });
 });
 

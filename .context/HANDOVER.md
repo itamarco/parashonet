@@ -3,26 +3,25 @@
 **Branch**: master
 
 ## Session Summary
-Reduced the story document scene from 200px to 120px. Restored the original sheep landscape at the user’s request; only the reduced height remains. The shared scene appears in both the story and its placeholder.
+Added book mascot social previews and updated the Hebrew feedback dialog wording. User authorized committing all pending changes, pushing master, and opening a PR to production.
 
 ## Conversation Highlights
-- User wanted less illustration height and an informal teacher with kids.
-- User reverted both the abstract treatment and the people illustration; the original sheep scene is restored with a 120px height.
-- TypeScript, component ESLint, and diff whitespace checks passed.
-- Rebuilt the landscape for a native 1000×120 viewBox after the user rejected squashing the old scene. Repositioned the sun, clouds, hills, and sheep within the central crop; restored uniform SVG scaling. Raster checks at 560/760/1000px confirm a round sun; narrow and wide previews visually inspected. ESLint and whitespace checks pass. Follow-up: moved the sun farther right (x=750) and both clouds left; checked the narrow render for clipping.
-- Reused the header book mascot for app/icon.svg and app/apple-icon.png (180px), on the brand yellow background. Next.js discovers both automatically; PNG visually inspected.
+- Earlier banner and mascot icon changes are already in commit 3d54e33 and on production.
+- Social previews use the book mascot, Hebrew title, and yellow brand background at 1200×630.
+- Metadata includes Open Graph, a large Twitter card, Hebrew alt text, and absolute image URLs based on Vercel deployment variables.
+- Latest feedback wording uses אשמח לשמוע מכם and מה תרצו לשתף?; browser selectors match.
 
 ## Shipped
-Nothing committed.
+Prior artwork and feedback work: 3d54e33. Social preview and wording changes prepared for the authorized master push and production PR.
 
 ## In Flight
-Changes are in app/globals.css, components/story/StoryDocument.tsx, app/icon.svg, and app/apple-icon.png. Browser verification remains pending: agent-browser is not installed and no Next.js dev server was running.
+PR handoff to production. Validation passed: lint, TypeScript, all 220 unit/component/API tests, and production build plus all 13 mobile/desktop Playwright tests.
 
 ## Generated Artifacts
-None.
+- docs/social-preview.svg — editable source for app/opengraph-image.png and app/twitter-image.png.
 
 ## Watch-outs
-Other uncommitted work belongs to separate ongoing changes; preserve it.
+Public link previews require deployment and may remain cached by social platforms.
 
 ## Open Questions
 None.

@@ -4,6 +4,7 @@ import type { Db } from "@/db";
 import { AGES, getVersion } from "@/lib/cache";
 import type { Story } from "@/lib/llm/schemas";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { logError } from "@/lib/logger";
 
 /** Hebrew messages shown in the bot bubble. */
 export const MESSAGES = {
@@ -25,8 +26,10 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly headers: Record<string, string> = {},
+    readonly diagnostic?: { message: string; cause?: unknown; providerStatus?: number },
   ) {
-    super(message);
+    super(message, { cause: diagnostic?.cause });
+    this.name = "ApiError";
   }
 }
 
@@ -35,13 +38,28 @@ export function errorResponse(status: number, message: string, headers: Record<s
 }
 
 /** Runs a route body and turns any error into a JSON `{ error }` response in Hebrew. */
-export async function handle(fn: () => Promise<Response>): Promise<Response> {
+export async function handle(req: Request, fn: () => Promise<Response>): Promise<Response> {
+  const context = { method: req.method, path: new URL(req.url).pathname, requestId: crypto.randomUUID() };
   try {
-    return await fn();
+    const response = await fn();
+    if (!response.ok) {
+      const body = await response.clone().json().catch(() => null) as { error?: unknown } | null;
+      logError("API request rejected", {
+        ...context, status: response.status,
+        reason: typeof body?.error === "string" ? body.error : response.statusText,
+      });
+    }
+    response.headers.set("X-Request-ID", context.requestId);
+    return response;
   } catch (err) {
-    if (err instanceof ApiError) return errorResponse(err.status, err.message, err.headers);
-    console.error(err);
-    return errorResponse(500, MESSAGES.serverError);
+    const known = err instanceof ApiError;
+    const status = known ? err.status : 500;
+    logError(known ? err.diagnostic?.message ?? "API request failed" : "Unexpected API error", {
+      ...context, status, providerStatus: known ? err.diagnostic?.providerStatus : undefined,
+      error: known ? err.cause ?? err : err,
+    });
+    return errorResponse(status, known ? err.message : MESSAGES.serverError,
+      { ...(known ? err.headers : {}), "X-Request-ID": context.requestId });
   }
 }
 
@@ -51,10 +69,13 @@ export async function readBody<T>(req: Request, schema: z.ZodType<T>): Promise<T
   try {
     raw = await req.json();
   } catch {
-    throw new ApiError(400, MESSAGES.badRequest);
+    throw new ApiError(400, MESSAGES.badRequest, {}, { message: "Request body is not valid JSON" });
   }
   const parsed = schema.safeParse(raw);
-  if (!parsed.success) throw new ApiError(400, MESSAGES.badRequest);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((issue) => `${issue.path.join(".") || "body"}: ${issue.code}`).join("; ");
+    throw new ApiError(400, MESSAGES.badRequest, {}, { message: `Request validation failed: ${issues}` });
+  }
   return parsed.data;
 }
 
@@ -98,6 +119,12 @@ export async function enforceExportRateLimit(db: Db, req: Request): Promise<void
   await enforce(db, `export:${getClientIp(req.headers)}`, limit, HOUR_MS, MESSAGES.exportRateLimited);
 }
 
+/** Feedback has its own quota, independent of stories and exports. */
+export async function enforceFeedbackRateLimit(db: Db, req: Request): Promise<void> {
+  await enforce(db, `feedback:${getClientIp(req.headers)}`, 5, HOUR_MS,
+    (minutes) => `נשלחו יותר מדי הודעות. נסו שוב בעוד ${minutes} דקות.`);
+}
+
 /**
  * Blocks requests that Vercel BotID classifies as bots (403). The route must be
  * listed in instrumentation-client.ts. Runs only on Vercel: local dev, tests and
@@ -114,8 +141,7 @@ export async function callLlm<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (err) {
-    console.error("LLM call failed", err);
-    throw new ApiError(502, MESSAGES.llmFailed);
+    throw new ApiError(502, MESSAGES.llmFailed, {}, { message: "LLM generation failed", cause: err });
   }
 }
 

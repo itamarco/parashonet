@@ -19,8 +19,28 @@ Next.js (App Router) on Vercel · Neon Postgres (Drizzle) · Vercel AI SDK throu
 | `EXPORT_LIMIT_PER_HOUR` | Vercel + local | no | Word/Google Docs exports per IP per hour. Default 60. |
 | `ADMIN_PASSWORD` | Vercel + local | no | Password for `/admin`, where the LLM prompts (system, ideas, story, revise) are edited. Unset: the admin panel is disabled. Changing it logs out existing admin sessions. |
 | `LLM_MOCK` | local / tests | no | `1` returns the fixed וישלח sample with no LLM calls. Never set it on Vercel. |
+| `FEEDBACK_EMAIL_TO` | Vercel + local | for feedback | Destination email address, e.g. your Gmail address. |
+| `FEEDBACK_EMAIL_FROM` | Vercel + local | for feedback | Sender address on a domain verified in Resend. |
+| `RESEND_API_KEY` | Vercel + local | for feedback | Resend API key used only on the server. |
 
 See [`.env.example`](./.env.example).
+
+The header's **פידבק** button opens a free-text popup. Set all three feedback variables
+to enable delivery through [Resend](https://resend.com/docs/api-reference/emails/send-email).
+The email includes the submission timestamp in Jerusalem time (`Asia/Jerusalem`, with
+the current UTC offset and daylight-saving changes) and the same anonymous session ID
+used by Langfuse for story generation and revisions. Search for that ID in Langfuse;
+sessions with no traced LLM calls (including cache hits) may have no traces.
+Feedback is limited to five submissions per IP per hour, independently of story limits.
+Missing email configuration or a delivery failure shows an error and keeps the text for retry.
+
+Errors are logged as JSON lines with a descriptive message, timestamp, route, HTTP
+status and error details. API responses include `X-Request-ID` to match browser errors
+to server logs. Resend rejections include the provider status and reason. Server logs
+cover API errors, unexpected Next.js failures and Langfuse flush failures; browser
+console logs cover failed requests, exports, clipboard/storage fallbacks and unhandled
+errors or promise rejections. Credentials and email addresses are redacted, and request
+bodies, auth headers and arbitrary error properties are not dumped into logs.
 
 ## Prompt admin
 
@@ -81,7 +101,7 @@ No test needs Neon, an LLM key or the network.
    version, e.g. `anthropic/claude-sonnet-5.5`.
    Set a spend limit on the gateway budget (there is no sign-in, so this caps abuse
    together with `RATE_LIMIT_PER_HOUR` and `LLM_DAILY_LIMIT`).
-   Vercel BotID guards `/api/ideas`, `/api/story` and `/api/revise` (see
+   Vercel BotID guards `/api/ideas`, `/api/story`, `/api/revise` and `/api/feedback` (see
    `instrumentation-client.ts`); it runs on Vercel only, and needs no setup.
 5. **Google Docs export (optional).** In Google Cloud Console: create a project, enable
    the *Google Drive API*, configure the OAuth consent screen (scope
@@ -125,7 +145,7 @@ Record each real-LLM preview check here.
 | Path | What |
 | --- | --- |
 | `app/page.tsx`, `components/chat`, `components/story`, `components/layout` | Chat flow (phone) and split view with version history (desktop) |
-| `app/api/*` | `ideas`, `story`, `revise`, `export/docx`, `export/gdoc` |
+| `app/api/*` | `ideas`, `story`, `revise`, `feedback`, `export/docx`, `export/gdoc` |
 | `lib/llm` | AI Gateway client (the only provider-specific file), prompts, schemas, mock |
 | `lib/topics.ts`, `lib/cache.ts`, `lib/rateLimit.ts` | Topic normalisation (hebcal), cache keys and storage, per-IP limit |
 | `lib/export` | RTL .docx builder and Google Drive upload |

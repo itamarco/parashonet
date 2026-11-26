@@ -1,3 +1,6 @@
+import type { Instrumentation } from "next";
+import { logError } from "./lib/logger";
+
 /**
  * Runs once per server instance. Sets up Langfuse tracing for AI SDK calls when
  * LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY are set; otherwise does nothing.
@@ -24,3 +27,12 @@ export async function register(): Promise<void> {
   setSpanProcessor(processor);
   registerTelemetry(new LangfuseVercelAiSdkIntegration());
 }
+
+/** Covers server rendering, actions and other failures outside the API wrapper. */
+export const onRequestError: Instrumentation.onRequestError = (error, request, context) => {
+  logError("Unhandled Next.js server error", {
+    error, method: request.method, path: request.path.split("?")[0],
+    route: context.routePath, routeType: context.routeType,
+    digest: typeof error === "object" && error !== null && "digest" in error ? String(error.digest) : undefined,
+  });
+};

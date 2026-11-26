@@ -14,7 +14,7 @@ const Body = ExportBody.extend({
 
 /** POST {versionId, sessionId, accessToken, ...} → {id, url} of a new Google Doc in the user's Drive. */
 export async function POST(req: Request): Promise<Response> {
-  return handle(async () => {
+  return handle(req, async () => {
     const { versionId, sessionId, accessToken, topicLabel, ageLabel } = await readBody(req, Body);
     const db = await getDb();
     await enforceExportRateLimit(db, req);
@@ -25,11 +25,15 @@ export async function POST(req: Request): Promise<Response> {
       const doc = await createGoogleDoc(accessToken, version.story.title, docx);
       return Response.json(doc, { headers: { "Cache-Control": "no-store" } });
     } catch (err) {
-      // Log only the status: never the token, the request, or the raw error.
+      // Keep the short-lived OAuth token and provider response out of diagnostics.
       const status = err instanceof DriveError ? err.status : 0;
-      console.error(`Google Docs export failed (status ${status || "network"})`);
-      if (status === 401 || status === 403) throw new ApiError(401, MESSAGES.googleAuth);
-      throw new ApiError(502, MESSAGES.googleFailed);
+      const diagnostic = {
+        message: `Google Docs export failed (${status ? `HTTP ${status}` : "network or invalid response"})`,
+        providerStatus: status || undefined,
+        cause: err instanceof DriveError ? err : new Error("Google Drive network request or response parsing failed"),
+      };
+      if (status === 401 || status === 403) throw new ApiError(401, MESSAGES.googleAuth, {}, diagnostic);
+      throw new ApiError(502, MESSAGES.googleFailed, {}, diagnostic);
     }
   });
 }

@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { propagateAttributes, startActiveObservation } from "@langfuse/tracing";
 import type { LangfuseSpanProcessor } from "@langfuse/otel";
+import { logError } from "./logger";
 
 // ---------------------------------------------------------------------------
 // Langfuse tracing. Turned on only when LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY
@@ -26,7 +27,13 @@ export function setSpanProcessor(processor: LangfuseSpanProcessor): void {
 function flushAfterResponse(): void {
   const processor = (globalThis as Global)[PROCESSOR_KEY];
   if (!processor) return;
-  after(() => processor.forceFlush());
+  after(async () => {
+    try {
+      await processor.forceFlush();
+    } catch (error) {
+      logError("Flushing Langfuse traces failed", { error });
+    }
+  });
 }
 
 export type TraceOptions = {

@@ -7,7 +7,7 @@ const Body = z.object({ password: z.string().max(200) });
 
 /** POST {password} → 204 with the admin session cookie, or 401. */
 export async function POST(req: Request): Promise<Response> {
-  return handle(async () => {
+  return handle(req, async () => {
     if (!adminPassword()) return errorResponse(503, "Admin panel is disabled: ADMIN_PASSWORD is not set.");
     const { password } = await readBody(req, Body);
     if (!(await allowLoginAttempt(await getDb(), req))) {

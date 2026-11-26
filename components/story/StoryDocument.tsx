@@ -5,23 +5,32 @@ const INK = "#2B2160";
 /** Icon background per position, so the three games look different. */
 const ACTIVITY_BG = ["#8FD3FF", "#FFB3A8", "#BDEBB8"];
 
-/** Wide version of the story scene (desktop). From the mockup. */
+/** Composed for a shallow banner; the sky and flock stay within the central crop. */
 export function WideScene() {
   return (
-    <svg width="100%" height="200" viewBox="0 0 900 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <circle cx="760" cy="62" r="34" fill="var(--accent)" stroke={INK} strokeWidth="3" />
-      <path d="M120 70c0-18 30-18 30 0 13 0 13 18 0 18h-38c-13 0-13-18 8-18z" fill="#FFFFFF" stroke={INK} strokeWidth="2.5" />
-      <path d="M420 48c0-15 26-15 26 0 12 0 12 15 0 15h-33c-12 0-12-15 7-15z" fill="#FFFFFF" stroke={INK} strokeWidth="2.5" />
-      <path d="M-20 200c80-80 220-80 320-36s220 30 300-20 200-30 320 10v46z" fill="#7ED37A" stroke={INK} strokeWidth="3" />
-      <path d="M300 200c60-50 180-56 260-24s140 16 360-10v34z" fill="#5CBF5A" stroke={INK} strokeWidth="3" />
-      <g stroke={INK} strokeWidth="2.5">
-        <ellipse cx="200" cy="150" rx="22" ry="15" fill="#FFFFFF" />
-        <circle cx="182" cy="144" r="8" fill="#FFFFFF" />
-        <path d="M192 164v8M208 164v8" />
-        <ellipse cx="470" cy="172" rx="19" ry="13" fill="#FFFFFF" />
-        <circle cx="486" cy="166" r="7" fill="#FFFFFF" />
-        <ellipse cx="640" cy="160" rx="20" ry="14" fill="#FFFFFF" />
-        <circle cx="657" cy="154" r="7.5" fill="#FFFFFF" />
+    <svg width="100%" height="120" viewBox="0 0 1000 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="1000" height="120" fill="var(--sky-soft)" />
+      <g stroke={INK} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="750" cy="35" r="21" fill="var(--accent)" />
+        <path d="M242 40c-8-11 6-22 16-15 3-17 29-17 33 0 15-4 23 15 8 18h-51q-5 0-6-3z" fill="#FFFFFF" />
+        <path d="M396 27c-6-9 5-17 12-12 4-13 23-12 26 1 12-3 17 12 5 14h-37q-4 0-6-3z" fill="#FFFFFF" />
+
+        <path d="M-10 95Q110 58 250 79T490 83T750 77T1010 87V130H-10Z" fill="#7ED37A" />
+        <path d="M-10 117Q160 90 320 106T610 103T1010 102V130H-10Z" fill="#5CBF5A" />
+
+        <g fill="#FFFFFF">
+          <path d="M342 98v8m15-8v8" fill="none" />
+          <ellipse cx="350" cy="88" rx="21" ry="13" />
+          <circle cx="331" cy="83" r="7" />
+
+          <path d="M494 107v7m14-7v7" fill="none" />
+          <ellipse cx="501" cy="98" rx="18" ry="12" />
+          <circle cx="518" cy="93" r="6.5" />
+
+          <path d="M638 97v8m15-8v8" fill="none" />
+          <ellipse cx="646" cy="87" rx="20" ry="13" />
+          <circle cx="664" cy="82" r="7" />
+        </g>
       </g>
     </svg>
   );

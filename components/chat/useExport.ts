@@ -7,6 +7,8 @@ import { GENERIC_ERROR, NETWORK_ERROR, postJson } from "./api";
 import { GoogleAuthError, googleClientId, loadGoogleIdentity, requestDriveToken } from "./googleAuth";
 import { getSessionId } from "./session";
 import type { ChatFlow } from "./useChatFlow";
+import { fetchLogged } from "@/lib/clientRequest";
+import { logError } from "@/lib/logger";
 
 export const EXPORT_MESSAGES = {
   googleCancelled: "החלון של Google נסגר. אפשר לנסות שוב.",
@@ -26,7 +28,9 @@ export function useExport(flow: ChatFlow) {
 
   // Preload GIS when the sheet opens, so the consent popup opens straight from the click.
   useEffect(() => {
-    if (state.sheetOpen && googleEnabled) loadGoogleIdentity().catch(() => {});
+    if (state.sheetOpen && googleEnabled) loadGoogleIdentity().catch((error) => {
+      logError("Google Identity script preload failed", { error });
+    });
   }, [state.sheetOpen, googleEnabled]);
 
   const viewed = viewedVersion(state);
@@ -47,13 +51,16 @@ export function useExport(flow: ChatFlow) {
     setBusy("word");
     setError(null);
     try {
-      const res = await fetch("/api/export/docx", {
+      const res = await fetchLogged("/api/export/docx", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        const data = (await res.json().catch((error) => {
+          logError("Word export returned an invalid error response", { status: res.status, error });
+          return null;
+        })) as { error?: string } | null;
         setError(data?.error || GENERIC_ERROR);
         return;
       }
@@ -66,7 +73,8 @@ export function useExport(flow: ChatFlow) {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
       flow.closeSheet();
-    } catch {
+    } catch (error) {
+      logError("Word export download failed", { error });
       setError(NETWORK_ERROR);
     } finally {
       setBusy(null);
@@ -85,6 +93,7 @@ export function useExport(flow: ChatFlow) {
         accessToken = await requestDriveToken();
       } catch (err) {
         const reason = err instanceof GoogleAuthError ? err.reason : "failed";
+        logError("Google Drive authorization did not complete", { reason });
         setError(reason === "cancelled" ? EXPORT_MESSAGES.googleCancelled : EXPORT_MESSAGES.googleUnavailable);
         return;
       }
@@ -95,6 +104,9 @@ export function useExport(flow: ChatFlow) {
       }
       setSaved({ versionId: body.versionId, url: res.data.url });
       flow.closeSheet();
+    } catch (error) {
+      logError("Google Docs export failed in the browser", { error });
+      setError(GENERIC_ERROR);
     } finally {
       setBusy(null);
     }

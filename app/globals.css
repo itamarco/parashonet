@@ -298,7 +298,8 @@ textarea::placeholder {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
+  /* clip, not hidden: the 1400px decor must not make .desk a scroll box */
+  overflow: clip;
 }
 
 .desk__decor {

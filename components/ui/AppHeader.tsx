@@ -25,7 +25,7 @@ export function AppSubtitle() {
 export function AppHeader({ actions }: AppHeaderProps) {
   return (
     <header className="app-header">
-      <Mascot wiggle />
+      <Mascot size={40} wiggle />
       <div className="app-header__titles">
         <h1 className="app-header__title">מעשה בפרשה</h1>
         <AppSubtitle />

@@ -2,7 +2,7 @@
 export function StoryScene() {
   const ink = "#2B2160";
   return (
-    <svg width="100%" height="124" viewBox="0 0 360 124" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <svg width="100%" height="100%" viewBox="0 0 360 124" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <circle cx="300" cy="38" r="20" fill="var(--accent)" stroke={ink} strokeWidth="2.5" />
       <path d="M40 40c0-12 20-12 20 0 9 0 9 12 0 12H34c-9 0-9-12 6-12z" fill="#FFFFFF" stroke={ink} strokeWidth="2" />
       <path d="M150 28c0-10 17-10 17 0 8 0 8 10 0 10h-22c-8 0-8-10 5-10z" fill="#FFFFFF" stroke={ink} strokeWidth="2" />

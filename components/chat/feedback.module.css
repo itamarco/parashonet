@@ -6,7 +6,8 @@
 }
 
 .trigger {
-  padding-inline: 12px;
+  padding-inline: 10px;
+  font-size: 14px;
 }
 
 .dialog {

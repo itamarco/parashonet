@@ -24,7 +24,7 @@ export function AgeSelect({ age, disabled, onChange }: { age: Age; disabled: boo
           </option>
         ))}
       </select>
-      <svg className={styles.ageChevron} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+      <svg className={styles.ageChevron} width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
         <path d="M6 9l6 6 6-6" />
       </svg>
     </div>

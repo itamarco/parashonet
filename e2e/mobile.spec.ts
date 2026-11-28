@@ -28,7 +28,9 @@ test("chip → idea → story → change chip → export sheet", async ({ page }
   await chips.getByRole("button", { name: "קצר יותר" }).click();
   await expect(page.getByText(/זו גרסה 2/)).toBeVisible();
   await expect(story.getByText("גרסה 2")).toBeVisible();
-  await page.getByRole("button", { name: "לסיפור המעודכן" }).click();
+  const jump = page.getByRole("button", { name: "לסיפור המעודכן" });
+  expect((await jump.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await jump.click();
   await expect(story.getByRole("heading", { level: 2 })).toBeInViewport();
 
   await story.getByRole("button", { name: /ייצוא ל-Google Docs/ }).click();
@@ -89,4 +91,32 @@ test("Word export downloads an RTL .docx", async ({ page }) => {
   const bytes = readFileSync((await file.path())!);
   expect(bytes.subarray(0, 2).toString()).toBe("PK");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("the phone layout stays compact", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("שבת שלום!")).toBeVisible();
+  const box = async (loc: ReturnType<typeof page.locator>) => (await loc.boundingBox())!;
+  expect((await box(page.locator("header"))).height).toBeLessThanOrEqual(80);
+  const composer = page.locator("form").locator("..");
+  expect((await box(composer)).height).toBeLessThanOrEqual(125);
+  const age = page.getByRole("combobox", { name: "גיל הילדים" });
+  const input = page.getByRole("textbox", { name: "הודעה" });
+  expect(Math.abs((await box(age)).y - (await box(input)).y)).toBeLessThan(4); // same row
+  await age.selectOption("9-12");
+  expect((await box(age)).width).toBeLessThanOrEqual(120);
+  await weeklyChip(page).click();
+  const idea = page.getByRole("button", { name: IDEA });
+  await expect(idea).toBeVisible();
+  expect((await box(idea)).height).toBeLessThanOrEqual(76);
+});
+
+test("the memorial subtitle is never cut off on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/");
+  const subtitle = page.locator("header .app-header__subtitle");
+  await expect(subtitle).toContainText("לזכר ינון כהן");
+  // Not clipped by an ellipsis, and the whole line stays inside the screen.
+  expect(await subtitle.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  expect((await subtitle.boundingBox())!.width).toBeLessThanOrEqual(320);
 });

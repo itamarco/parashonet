@@ -7,8 +7,8 @@ const BG = ["#8FD3FF", "#FFB3A8", "#BDEBB8"];
 function GameIcon() {
   return (
     <svg
-      width={22}
-      height={22}
+      width={20}
+      height={20}
       viewBox="0 0 24 24"
       fill="none"
       stroke="#2B2160"

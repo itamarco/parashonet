@@ -6,7 +6,7 @@ const CARD_BG = ["#FFE3DE", "#E3DAFF", "#DDF5D9"];
 const INK = "#2B2160";
 
 export function IdeaIcon({ icon }: { icon: Idea["icon"] }) {
-  const p = { width: 34, height: 34, viewBox: "0 0 36 36", "aria-hidden": true };
+  const p = { width: 26, height: 26, viewBox: "0 0 36 36", "aria-hidden": true };
   switch (icon) {
     case "gift":
       return (
@@ -85,7 +85,7 @@ export function IdeaCard({ idea, index, chosen, faded, disabled, onPick }: IdeaC
       </span>
       {chosen && (
         <span className={styles.check} aria-label="נבחר">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M5 12l5 5 9-10" />
           </svg>
         </span>

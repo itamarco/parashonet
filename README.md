@@ -15,9 +15,11 @@ Next.js (App Router) on Vercel · Neon Postgres (Drizzle) · Vercel AI SDK throu
 | `AI_GATEWAY_API_KEY` | local only | locally, yes | AI Gateway key for local runs. On Vercel, the gateway uses the project's OIDC token automatically: leave it unset there. |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Vercel + local | no | Google OAuth client id for Google Docs export. Empty: the export sheet offers Word only. Read at build time, so redeploy after changing it. |
 | `RATE_LIMIT_PER_HOUR` | Vercel + local | no | LLM calls per IP per hour. Default 20. |
-| `LLM_DAILY_LIMIT` | Vercel + local | no | LLM calls per day for the whole site. Default 500. |
+| `FREE_TOPIC_LIMIT_PER_HOUR` | Vercel + local | no | LLM calls per IP per hour for free-text topics (not a known parsha or holiday), counted on top of `RATE_LIMIT_PER_HOUR`. Default 6. |
+| `LLM_DAILY_LIMIT_PER_IP` | Vercel + local | no | LLM calls per IP per day. Default 60. An alert email goes out when an IP reaches it. |
+| `LLM_DAILY_LIMIT` | Vercel + local | no | LLM calls per day for the whole site. Default 500. An alert email goes out at 75%. |
 | `EXPORT_LIMIT_PER_HOUR` | Vercel + local | no | Word/Google Docs exports per IP per hour. Default 60. |
-| `ADMIN_PASSWORD` | Vercel + local | no | Password for `/admin`, where the LLM prompts (system, ideas, story, revise) are edited. Unset: the admin panel is disabled. Changing it logs out existing admin sessions. |
+| `ADMIN_PASSWORD` | Vercel + local | no | Password for `/admin`, where the LLM prompts (system, ideas, story, revise) are edited. Unset: the admin panel is disabled. Each login gets a random session stored in `admin_sessions`; it ends after 3 days, on logout, or when the password changes. |
 | `LLM_MOCK` | local / tests | no | `1` returns the fixed וישלח sample with no LLM calls. Never set it on Vercel. |
 | `FEEDBACK_EMAIL_TO` | Vercel + local | for feedback | Destination email address, e.g. your Gmail address. |
 | `FEEDBACK_EMAIL_FROM` | Vercel + local | for feedback | Sender address on a domain verified in Resend. |
@@ -33,6 +35,9 @@ used by Langfuse for story generation and revisions. Search for that ID in Langf
 sessions with no traced LLM calls (including cache hits) may have no traces.
 Feedback is limited to five submissions per IP per hour, independently of story limits.
 Missing email configuration or a delivery failure shows an error and keeps the text for retry.
+The same Resend settings send abuse alerts: once a day when the site passes 75% of
+`LLM_DAILY_LIMIT`, and once per IP per day when an IP reaches `LLM_DAILY_LIMIT_PER_IP`.
+A failed alert is logged and never blocks the user's request.
 
 Errors are logged as JSON lines with a descriptive message, timestamp, route, HTTP
 status and error details. API responses include `X-Request-ID` to match browser errors

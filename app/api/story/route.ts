@@ -4,6 +4,7 @@ import { ageField, callLlm, enforceNotBot, enforceRateLimit, handle, readBody, s
 import { type Age, createVersion, getIdeaSet, getStory, ideaSetKey, saveStory, storyKey } from "@/lib/cache";
 import { generateStory, modelName } from "@/lib/llm/client";
 import type { Idea, Story } from "@/lib/llm/schemas";
+import { getClientIp } from "@/lib/rateLimit";
 import { normaliseText, normaliseTopic } from "@/lib/topics";
 
 export const maxDuration = 60;
@@ -44,8 +45,8 @@ export async function POST(req: Request): Promise<Response> {
     let story = await getStory<Story>(db, key);
     const cached = story !== null;
     if (!story) {
-      await enforceRateLimit(db, req);
-      story = await callLlm(() => generateStory(topic, idea, age, { sessionId }));
+      await enforceRateLimit(db, req, { freeTopic: topic.kind === "free" });
+      story = await callLlm(() => generateStory(topic, idea, age, { sessionId, clientIp: getClientIp(req.headers) }));
       await saveStory(db, { key, story, model: modelName() });
     }
 

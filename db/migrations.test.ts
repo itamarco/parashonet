@@ -14,6 +14,6 @@ describe("migrations", () => {
     const { rows } = await client.query<{ table_name: string }>(
       "select table_name from information_schema.tables where table_schema = 'public' order by table_name",
     );
-    expect(rows.map((r) => r.table_name)).toEqual(["idea_sets", "prompt_settings", "rate_limits", "stories", "story_versions"]);
+    expect(rows.map((r) => r.table_name)).toEqual(["admin_sessions", "idea_sets","prompt_settings", "rate_limits", "stories", "story_versions"]);
   });
 });

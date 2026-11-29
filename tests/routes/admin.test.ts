@@ -70,9 +70,32 @@ describe("admin login", () => {
     expect(res.status).toBe(429);
   });
 
-  it("logout clears the cookie", async () => {
-    const res = await logout.POST();
+  it("logout clears the cookie and revokes the session on the server", async () => {
+    const cookie = await sessionCookie();
+    const res = await logout.POST(new Request("http://localhost/api/admin/logout", { method: "POST", headers: { cookie } }));
     expect(res.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect((await prompts.GET(req("GET", cookie))).status).toBe(401);
+  });
+
+  it("issues a different random token on every login, and logout ends only that one", async () => {
+    const a = await sessionCookie();
+    const b = await sessionCookie();
+    expect(a).not.toBe(b);
+    await logout.POST(new Request("http://localhost/api/admin/logout", { method: "POST", headers: { cookie: a } }));
+    expect((await prompts.GET(req("GET", b))).status).toBe(200);
+  });
+
+  it("a session expires on the server after 3 days, whatever the browser keeps", async () => {
+    const cookie = await sessionCookie();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 71 * 60 * 60 * 1000);
+      expect((await prompts.GET(req("GET", cookie))).status).toBe(200);
+      vi.setSystemTime(Date.now() + 60 * 60 * 1000 + 1000);
+      expect((await prompts.GET(req("GET", cookie))).status).toBe(401);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a session stops working when the password changes", async () => {

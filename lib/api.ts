@@ -4,6 +4,7 @@ import type { Db } from "@/db";
 import { AGES, getVersion } from "@/lib/cache";
 import type { Story } from "@/lib/llm/schemas";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { sendAlert } from "@/lib/email";
 import { logError } from "@/lib/logger";
 
 /** Hebrew messages shown in the bot bubble. */
@@ -11,6 +12,9 @@ export const MESSAGES = {
   badRequest: "לא הבנתי את הבקשה. אפשר לנסות שוב?",
   rateLimited: (minutes: number) =>
     `הגעתם למספר הסיפורים המרבי לשעה. נסו שוב בעוד ${minutes} דקות.`,
+  freeTopicRateLimited: (minutes: number) =>
+    `הגעתם למספר הנושאים החופשיים המרבי לשעה. נסו שוב בעוד ${minutes} דקות, או בחרו פרשה או חג.`,
+  ipDailyLimit: "הגעתם למספר הסיפורים המרבי להיום. נסו שוב מחר.",
   dailyLimit: "הגענו למכסת הסיפורים היומית של האתר. נסו שוב מחר.",
   exportRateLimited: (minutes: number) => `יותר מדי הורדות בשעה האחרונה. נסו שוב בעוד ${minutes} דקות.`,
   botBlocked: "לא הצלחנו לאמת את הדפדפן. רעננו את הדף ונסו שוב.",
@@ -82,35 +86,69 @@ export async function readBody<T>(req: Request, schema: z.ZodType<T>): Promise<T
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 export const DEFAULT_DAILY_LIMIT = 500;
+export const DEFAULT_FREE_TOPIC_LIMIT = 6;
+export const DEFAULT_IP_DAILY_LIMIT = 60;
 export const DEFAULT_EXPORT_LIMIT = 60;
+/** Share of the site-wide daily cap that triggers an alert email. */
+const DAILY_ALERT_RATIO = 0.75;
 
 function envInt(name: string, fallback: number): number {
   const n = Number(process.env[name]);
   return Number.isInteger(n) && n > 0 ? n : fallback;
 }
 
-/** Counts one hit on `key`; throws a 429 with Retry-After when over `limit`. */
+/**
+ * Counts one hit on `key`; throws a 429 with Retry-After when over `limit`.
+ * `onCount` sees the new count first, so alerts fire even on the rejected hit.
+ */
 async function enforce(
   db: Db,
   key: string,
   limit: number | undefined,
   windowMs: number,
   message: (minutes: number) => string,
+  onCount?: (count: number, limit: number) => Promise<void>,
 ): Promise<void> {
   const now = new Date();
   const result = await checkRateLimit(db, key, { limit, windowMs, now });
+  await onCount?.(result.count, result.limit);
   if (result.allowed) return;
   const seconds = Math.max(1, Math.ceil((result.resetAt.getTime() - now.getTime()) / 1000));
   throw new ApiError(429, message(Math.ceil(seconds / 60)), { "Retry-After": String(seconds) });
 }
 
 /**
- * Counts one LLM call: first per client IP (RATE_LIMIT_PER_HOUR), then against a
- * site-wide daily cap (LLM_DAILY_LIMIT, default 500) that bounds total LLM cost.
+ * Counts one LLM call against, in order:
+ * 1. per IP per hour (RATE_LIMIT_PER_HOUR, default 20), for every topic;
+ * 2. per IP per hour for free-text topics only (FREE_TOPIC_LIMIT_PER_HOUR, default 6),
+ *    because each new free-text topic is a guaranteed cache miss;
+ * 3. per IP per day (LLM_DAILY_LIMIT_PER_IP, default 60), so one address cannot take
+ *    a large share of the site cap;
+ * 4. site-wide per day (LLM_DAILY_LIMIT, default 500), which bounds total LLM cost.
+ * Counters are exact (atomic upsert), so each alert email is sent once per day:
+ * when an IP reaches its daily cap, and when the site passes 75% of its cap.
  */
-export async function enforceRateLimit(db: Db, req: Request): Promise<void> {
-  await enforce(db, getClientIp(req.headers), undefined, HOUR_MS, MESSAGES.rateLimited);
-  await enforce(db, "global:llm", envInt("LLM_DAILY_LIMIT", DEFAULT_DAILY_LIMIT), DAY_MS, () => MESSAGES.dailyLimit);
+export async function enforceRateLimit(db: Db, req: Request, options: { freeTopic?: boolean } = {}): Promise<void> {
+  const ip = getClientIp(req.headers);
+  await enforce(db, ip, undefined, HOUR_MS, MESSAGES.rateLimited);
+  if (options.freeTopic) {
+    await enforce(db, `free:${ip}`, envInt("FREE_TOPIC_LIMIT_PER_HOUR", DEFAULT_FREE_TOPIC_LIMIT), HOUR_MS,
+      MESSAGES.freeTopicRateLimited);
+  }
+  await enforce(db, `daily:${ip}`, envInt("LLM_DAILY_LIMIT_PER_IP", DEFAULT_IP_DAILY_LIMIT), DAY_MS,
+    () => MESSAGES.ipDailyLimit, async (count, limit) => {
+      if (count === limit) {
+        await sendAlert("כתובת IP הגיעה למכסה היומית",
+          `IP ${ip} reached the per-IP daily limit of ${limit} LLM calls. Further calls from it are blocked until the daily window resets (00:00 UTC).`);
+      }
+    });
+  await enforce(db, "global:llm", envInt("LLM_DAILY_LIMIT", DEFAULT_DAILY_LIMIT), DAY_MS,
+    () => MESSAGES.dailyLimit, async (count, limit) => {
+      if (count === Math.ceil(limit * DAILY_ALERT_RATIO)) {
+        await sendAlert(`האתר עבר ${DAILY_ALERT_RATIO * 100}% מהמכסה היומית`,
+          `The site has used ${count} of ${limit} daily LLM calls (${DAILY_ALERT_RATIO * 100}%). Last call came from IP ${ip}. Generation stops for everyone at ${limit} until 00:00 UTC.`);
+      }
+    });
 }
 
 /** Counts one export per client IP per hour (EXPORT_LIMIT_PER_HOUR, default 60). */

@@ -43,6 +43,8 @@ export type TraceOptions = {
   input: unknown;
   /** Groups the story and its revisions into one session. */
   sessionId?: string;
+  /** Client IP, sent as the Langfuse user id so traces and sessions can be filtered by IP. */
+  userId?: string;
   metadata?: Record<string, string>;
 };
 
@@ -57,6 +59,7 @@ export async function traced<T>(options: TraceOptions, fn: () => Promise<T>): Pr
     {
       traceName: options.name,
       sessionId: options.sessionId,
+      userId: options.userId,
       tags: [options.name],
       metadata: options.metadata,
     },

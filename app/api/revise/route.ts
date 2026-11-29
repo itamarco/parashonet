@@ -4,6 +4,7 @@ import { ageField, ApiError, callLlm, enforceNotBot, enforceRateLimit, handle, M
 import { createVersion, getVersion } from "@/lib/cache";
 import { reviseStory } from "@/lib/llm/client";
 import type { Story } from "@/lib/llm/schemas";
+import { getClientIp } from "@/lib/rateLimit";
 
 export const maxDuration = 60;
 
@@ -28,7 +29,7 @@ export async function POST(req: Request): Promise<Response> {
     if (!parent || parent.sessionId !== sessionId) throw new ApiError(404, MESSAGES.versionNotFound);
 
     await enforceRateLimit(db, req);
-    const story = await callLlm(() => reviseStory(parent.story, request, age, { sessionId }));
+    const story = await callLlm(() => reviseStory(parent.story, request, age, { sessionId, clientIp: getClientIp(req.headers) }));
     const version = await createVersion(db, { sessionId, parent, story, changeRequest: request });
     return Response.json({ versionId: version.id, version: version.version, story });
   });

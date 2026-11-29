@@ -65,3 +65,14 @@ export const promptSettings = pgTable("prompt_settings", {
   value: text("value").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * One row per admin login. The cookie holds a random token; only its SHA-256 is stored.
+ * `passwordTag` ties the session to the current ADMIN_PASSWORD, so changing it logs everyone out.
+ */
+export const adminSessions = pgTable("admin_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  passwordTag: text("password_tag").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

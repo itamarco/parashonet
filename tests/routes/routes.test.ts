@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ideaSetKey, saveIdeaSet, saveStory, storyKey } from "@/lib/cache";
 import { SAMPLE_IDEAS, SAMPLE_SHORT_PARAGRAPHS, SAMPLE_STORY } from "@/lib/llm/mock";
 import { IdeasSchema, StorySchema } from "@/lib/llm/schemas";
@@ -37,6 +37,7 @@ const SESSION = "session-1";
 const idea = { title: "המתנה של יעקב", description: "שלום בין אחים" };
 
 beforeEach(async () => {
+  vi.unstubAllEnvs();
   vi.stubEnv("LLM_MOCK", "1");
   vi.stubEnv("RATE_LIMIT_PER_HOUR", "20");
   vi.mocked(llm.generateIdeas).mockClear();
@@ -74,6 +75,7 @@ describe("POST /api/ideas", () => {
     expect(body).toMatchObject({ cached: false, age: "6-8", topic: { key: "parsha:Vayishlach" } });
     expect(IdeasSchema.parse({ ideas: body.ideas })).toEqual(SAMPLE_IDEAS);
     expect(llm.generateIdeas).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(llm.generateIdeas).mock.calls[0][2]).toEqual({ clientIp: "203.0.113.1" });
 
     // Different spelling of the same portion hits the same cache entry.
     const second = await json(await ideasPOST(post("/api/ideas", { topic: "וַיִּשְׁלַח", age: "6-8" })));
@@ -150,7 +152,7 @@ describe("POST /api/story", () => {
       expect.objectContaining({ key: "parsha:Vayishlach" }),
       { title: "יעקב והכבשים", description: "" },
       "3-5",
-      { sessionId: SESSION },
+      { sessionId: SESSION, clientIp: "203.0.113.1" },
     );
   });
 
@@ -175,7 +177,7 @@ describe("POST /api/story", () => {
       expect.objectContaining({ key: "parsha:Vayishlach" }),
       { title: card.title, description: card.description },
       "6-8",
-      { sessionId: SESSION },
+      { sessionId: SESSION, clientIp: "203.0.113.1" },
     );
   });
 
@@ -194,7 +196,7 @@ describe("POST /api/story", () => {
       expect.objectContaining({ key: "parsha:Vayishlach" }),
       { title: "יעקב והכבשים", description: "" },
       "6-8",
-      { sessionId: SESSION },
+      { sessionId: SESSION, clientIp: "203.0.113.1" },
     );
   });
 });
@@ -220,6 +222,7 @@ describe("POST /api/revise", () => {
     expect(v3.version).toBe(3);
     expect(llm.reviseStory).toHaveBeenCalledTimes(2);
     expect(vi.mocked(llm.reviseStory).mock.calls[1][0]).toEqual(v2.story);
+    expect(vi.mocked(llm.reviseStory).mock.calls[1][3]).toEqual({ sessionId: SESSION, clientIp: "203.0.113.1" });
   });
 
   it("returns 404 in Hebrew for an unknown version or another session's version", async () => {
@@ -297,6 +300,87 @@ describe("daily cap", () => {
 
     // Cache hits still work.
     expect((await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }, "198.51.100.23"))).status).toBe(200);
+  });
+});
+
+describe("free-text topic limit", () => {
+  it("allows fewer free-text topics per hour than known parshiot, with its own Hebrew message", async () => {
+    vi.stubEnv("FREE_TOPIC_LIMIT_PER_HOUR", "2");
+    const ip = "198.51.100.30";
+    expect((await ideasPOST(post("/api/ideas", { topic: "דינוזאורים", age: "6-8" }, ip))).status).toBe(200);
+    expect((await ideasPOST(post("/api/ideas", { topic: "חלל", age: "6-8" }, ip))).status).toBe(200);
+
+    const res = await ideasPOST(post("/api/ideas", { topic: "ים", age: "6-8" }, ip));
+    expect(res.status).toBe(429);
+    expect((await json(res)).error).toContain("בחרו פרשה או חג");
+    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
+
+    // A known parsha still works for the same IP.
+    expect((await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }, ip))).status).toBe(200);
+    expect(llm.generateIdeas).toHaveBeenCalledTimes(3);
+  });
+
+  it("applies to stories on a free-text topic", async () => {
+    vi.stubEnv("FREE_TOPIC_LIMIT_PER_HOUR", "1");
+    const ip = "198.51.100.31";
+    const story = (topic: string) => storyPOST(post("/api/story", { topic, idea, age: "6-8", sessionId: SESSION }, ip));
+    expect((await story("דינוזאורים")).status).toBe(200);
+    expect((await story("חלל")).status).toBe(429);
+    expect((await story("וישלח")).status).toBe(200);
+  });
+});
+
+describe("per-IP daily limit and alerts", () => {
+  const send = vi.fn();
+
+  beforeEach(() => {
+    vi.stubEnv("RESEND_API_KEY", "re_test-secret");
+    vi.stubEnv("FEEDBACK_EMAIL_TO", "owner@gmail.com");
+    vi.stubEnv("FEEDBACK_EMAIL_FROM", "feedback@example.com");
+    send.mockReset().mockResolvedValue(Response.json({ id: "email-1" }));
+    vi.stubGlobal("fetch", send);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const emails = () => send.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
+
+  it("blocks one IP for the day after LLM_DAILY_LIMIT_PER_IP calls and emails once when it is reached", async () => {
+    vi.stubEnv("LLM_DAILY_LIMIT_PER_IP", "2");
+    const ip = "198.51.100.40";
+    expect((await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }, ip))).status).toBe(200);
+    expect(emails()).toEqual([]);
+    expect((await ideasPOST(post("/api/ideas", { topic: "לך לך", age: "6-8" }, ip))).status).toBe(200);
+
+    const res = await ideasPOST(post("/api/ideas", { topic: "וירא", age: "6-8" }, ip));
+    expect(res.status).toBe(429);
+    expect((await json(res)).error).toBe("הגעתם למספר הסיפורים המרבי להיום. נסו שוב מחר.");
+    await ideasPOST(post("/api/ideas", { topic: "חיי שרה", age: "6-8" }, ip));
+
+    expect(emails()).toHaveLength(1);
+    expect(emails()[0]).toMatchObject({ to: ["owner@gmail.com"], from: "feedback@example.com" });
+    expect(emails()[0].text).toContain(ip);
+
+    // Another IP is not affected.
+    expect((await ideasPOST(post("/api/ideas", { topic: "וירא", age: "6-8" }, "198.51.100.41"))).status).toBe(200);
+  });
+
+  it("emails once when the site passes 75% of the daily cap", async () => {
+    vi.stubEnv("LLM_DAILY_LIMIT", "4");
+    const topics = ["נח", "לך לך", "וירא", "חיי שרה", "תולדות"];
+    for (const [i, topic] of topics.entries()) {
+      await ideasPOST(post("/api/ideas", { topic, age: "6-8" }, `198.51.100.${50 + i}`));
+      expect(emails()).toHaveLength(i < 2 ? 0 : 1);
+    }
+    expect(emails()[0].subject).toContain("75%");
+    expect(emails()[0].text).toContain("3 of 4");
+  });
+
+  it("still serves the request when the alert email fails", async () => {
+    vi.stubEnv("LLM_DAILY_LIMIT_PER_IP", "1");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    send.mockRejectedValue(new Error("resend down"));
+    expect((await ideasPOST(post("/api/ideas", { topic: "נח", age: "6-8" }, "198.51.100.60"))).status).toBe(200);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
 

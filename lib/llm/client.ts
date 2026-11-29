@@ -59,6 +59,8 @@ export type LlmOptions = {
   prompts?: PromptTemplates;
   /** Chat session id, used to group a story and its revisions in Langfuse. */
   sessionId?: string;
+  /** Client IP, sent to Langfuse as the user id to filter traces and sessions by IP. */
+  clientIp?: string;
 };
 
 async function templates(options: LlmOptions): Promise<PromptTemplates> {
@@ -100,7 +102,12 @@ async function generate<T>(
 export async function generateIdeas(topic: Topic, age: Age, options: LlmOptions = {}): Promise<Ideas> {
   if (isMockMode()) return mockIdeas();
   return traced(
-    { name: "generate-ideas", input: { topic: topic.label, age }, metadata: { age, topicKey: topic.key } },
+    {
+      name: "generate-ideas",
+      input: { topic: topic.label, age },
+      userId: options.clientIp,
+      metadata: { age, topicKey: topic.key },
+    },
     async () => {
       const prompt = ideasPrompt(topic, age, await templates(options));
       return toIdeas(await generate("generate-ideas", prompt, IdeasOutputSchema, MAX_OUTPUT_TOKENS.ideas, options));
@@ -121,6 +128,7 @@ export async function generateStory(
       name: "generate-story",
       input: { topic: topic.label, idea, age },
       sessionId: options.sessionId,
+      userId: options.clientIp,
       metadata: { age, topicKey: topic.key },
     },
     async () => {
@@ -139,7 +147,13 @@ export async function reviseStory(
 ): Promise<Story> {
   if (isMockMode()) return mockRevise(previous, request);
   return traced(
-    { name: "revise-story", input: { request, age }, sessionId: options.sessionId, metadata: { age } },
+    {
+      name: "revise-story",
+      input: { request, age },
+      sessionId: options.sessionId,
+      userId: options.clientIp,
+      metadata: { age },
+    },
     async () => {
       const prompt = revisePrompt(previous, request, age, await templates(options));
       return toStory(await generate("revise-story", prompt, StoryOutputSchema, MAX_OUTPUT_TOKENS.story, options));

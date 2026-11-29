@@ -127,7 +127,7 @@ describe("ChatApp", () => {
     fireEvent.submit(input.closest("form")!);
     await screen.findByTestId("story-card");
     const body = JSON.parse(lastCall("/api/story")[1].body);
-    expect(body).toMatchObject({ topic: "חברות בגן", idea: { title: "ילדה שמשתפת צעצועים", description: "" } });
+    expect(body).toEqual({ topic: "חברות בגן", idea: { title: "ילדה שמשתפת צעצועים" }, age: "6-8", sessionId: expect.any(String) });
   });
 
   it("copy shows הועתק!", async () => {

@@ -1,23 +1,32 @@
 import { z } from "zod";
-import { getDb } from "@/db";
+import { getDb, type Db } from "@/db";
 import { ageField, callLlm, enforceNotBot, enforceRateLimit, handle, readBody, sessionIdField } from "@/lib/api";
-import { createVersion, getStory, saveStory, storyKey } from "@/lib/cache";
+import { type Age, createVersion, getIdeaSet, getStory, ideaSetKey, saveStory, storyKey } from "@/lib/cache";
 import { generateStory, modelName } from "@/lib/llm/client";
-import type { Story } from "@/lib/llm/schemas";
-import { normaliseTopic } from "@/lib/topics";
+import type { Idea, Story } from "@/lib/llm/schemas";
+import { normaliseText, normaliseTopic } from "@/lib/topics";
 
 export const maxDuration = 60;
 
 const Body = z.object({
   topic: z.string().trim().min(1).max(200),
-  /** A card from /api/ideas, or the parent's own idea (title only). */
-  idea: z.object({
-    title: z.string().trim().min(1).max(200),
-    description: z.string().trim().max(500).optional().default(""),
-  }),
+  /**
+   * A card from /api/ideas, or the parent's own idea. Only the title is used: the
+   * description comes from the cached idea set, never from the client, because the
+   * story cache is shared by everyone and keyed on the title alone.
+   */
+  idea: z.object({ title: z.string().trim().min(1).max(200) }),
   age: ageField,
   sessionId: sessionIdField,
 });
+
+/** The cached idea card with this title, or the title alone (the parent's own idea). */
+async function resolveIdea(db: Db, topicKey: string, age: Age, title: string): Promise<Pick<Idea, "title" | "description">> {
+  const cards = await getIdeaSet<Idea[]>(db, ideaSetKey(topicKey, age));
+  const wanted = normaliseText(title);
+  const card = cards?.find((c) => normaliseText(c.title) === wanted);
+  return card ? { title: card.title, description: card.description } : { title, description: "" };
+}
 
 /**
  * POST {topic, idea, age, sessionId} → {versionId, version, story, cached}.
@@ -26,9 +35,10 @@ const Body = z.object({
 export async function POST(req: Request): Promise<Response> {
   return handle(req, async () => {
     await enforceNotBot();
-    const { topic: text, idea, age, sessionId } = await readBody(req, Body);
+    const { topic: text, idea: requested, age, sessionId } = await readBody(req, Body);
     const db = await getDb();
     const topic = normaliseTopic(text);
+    const idea = await resolveIdea(db, topic.key, age, requested.title);
     const key = storyKey(topic.key, idea.title, age);
 
     let story = await getStory<Story>(db, key);

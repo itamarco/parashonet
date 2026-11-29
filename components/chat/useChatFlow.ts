@@ -108,10 +108,10 @@ export function useChatFlow() {
     async (title: string) => {
       const s = apply({ type: "pickIdea", title });
       if (!s) return;
-      const card = s.ideas.find((i) => i.title === s.choice);
+      // Title only: the server takes the description from its own cached idea set.
       const res = await postJson<StoryVersionView>("/api/story", {
         topic: s.topicText,
-        idea: { title: s.choice, description: card?.description ?? "" },
+        idea: { title: s.choice },
         age: s.age,
         sessionId: getSessionId(),
       });

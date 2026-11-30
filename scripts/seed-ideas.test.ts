@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ideaSetKey, saveIdeaSet, type Age } from "@/lib/cache";
+import { getIdeaSet, ideaSetKey, saveIdeaSet, type Age } from "@/lib/cache";
 import { weeklyChip } from "@/lib/flow";
 import { SAMPLE_IDEAS } from "@/lib/llm/mock";
 import { normaliseTopic, seedTopics, weeklyPortion, type Topic } from "@/lib/topics";
@@ -34,12 +34,10 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
-  await state.client?.close();
 });
 
 async function rowCount(): Promise<number> {
-  const { rows } = await state.client!.query<{ n: number }>("select count(*)::int as n from idea_sets");
-  return rows[0].n;
+  return (await state.db!.keys("idea:")).length;
 }
 
 describe("seed topics", () => {
@@ -77,6 +75,7 @@ describe("seedIdeas", () => {
     const first = await seedIdeas(state.db!, { generate: fakeGenerate, concurrency: 8 });
     expect(first).toMatchObject({ total: 222, created: 222, skipped: 0, failed: [] });
     expect(await rowCount()).toBe(222);
+    expect(state.db!.ttl(`idea:${ideaSetKey("parsha:Noach", "6-8")}`)).toBeNull();
 
     fakeGenerate.mockClear();
     const second = await seedIdeas(state.db!, { generate: fakeGenerate });
@@ -87,13 +86,12 @@ describe("seedIdeas", () => {
   it("never overwrites an existing row", async () => {
     const key = ideaSetKey("parsha:Noach", "6-8");
     const handWritten = SAMPLE_IDEAS.ideas.map((i) => ({ ...i, title: `ידני ${i.title}` }));
-    await saveIdeaSet(state.db!, { key, topic: "נח", age: "6-8", ideas: handWritten });
+    await saveIdeaSet(state.db!, { key, ideas: handWritten });
 
     const result = await seedIdeas(state.db!, { generate: fakeGenerate });
     expect(result).toMatchObject({ created: 221, skipped: 1 });
     expect(fakeGenerate.mock.calls.some(([t, a]) => t.key === "parsha:Noach" && a === "6-8")).toBe(false);
-    const { rows } = await state.client!.query<{ ideas: unknown }>("select ideas from idea_sets where key = $1", [key]);
-    expect(rows[0].ideas).toEqual(handWritten);
+    expect(await getIdeaSet(state.db!, key)).toEqual(handWritten);
   });
 
   it("reports failures without stopping, and a rerun fills only those", async () => {

@@ -1,19 +1,15 @@
-import type { PGlite } from "@electric-sql/pglite";
-import type { Db } from "@/db";
+import type { MemoryDb } from "@/db/memory";
 import { createTestDb } from "@/tests/db";
 
 /**
  * Shared state for route tests. Each test file mocks "@/db" so getDb() returns
- * `state.db`, a fresh in-memory Postgres with the real migrations.
+ * `state.db`, a fresh in-memory store seeded with the default prompts.
  */
-export const state: { db: Db | null; client: PGlite | null } = { db: null, client: null };
+export const state: { db: MemoryDb | null } = { db: null };
 
-export async function resetDb(): Promise<Db> {
-  await state.client?.close();
-  const { db, client } = await createTestDb();
-  state.db = db;
-  state.client = client;
-  return db;
+export async function resetDb(): Promise<MemoryDb> {
+  state.db = createTestDb();
+  return state.db;
 }
 
 export function post(path: string, body: unknown, ip = "203.0.113.1"): Request {

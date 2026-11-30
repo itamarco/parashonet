@@ -1,7 +1,8 @@
 import JSZip from "jszip";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createVersion } from "@/lib/cache";
 import { SAMPLE_STORY } from "@/lib/llm/mock";
+import { PROMPTS_KEY } from "@/db/defaultPrompts";
 import { post, resetDb, state } from "./harness";
 
 vi.mock("@/db", () => ({
@@ -25,9 +26,6 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-});
-afterAll(async () => {
-  await state.client?.close();
 });
 
 describe("POST /api/export/docx", () => {
@@ -82,16 +80,13 @@ describe("POST /api/export/gdoc", () => {
     return lines;
   }
 
-  /** Every value stored in every table, as text. */
+  /** Every key and value in the store, as text. */
   async function databaseDump(): Promise<string> {
-    const { rows } = await state.client!.query<{ table_schema: string; table_name: string }>(
-      "select table_schema, table_name from information_schema.tables where table_schema in ('public', 'drizzle')",
-    );
-    expect(rows.length).toBeGreaterThan(4);
-    const dumps = await Promise.all(
-      rows.map((r) => state.client!.query(`select * from "${r.table_schema}"."${r.table_name}"`)),
-    );
-    return JSON.stringify(dumps.map((d) => d.rows));
+    const db = state.db!;
+    const keys = await db.keys("");
+    expect(keys.length).toBeGreaterThan(1);
+    const values = await Promise.all(keys.map((k) => (k === PROMPTS_KEY ? db.hgetall(k) : db.get(k))));
+    return JSON.stringify([keys, values]);
   }
 
   const body = () => ({ versionId, sessionId: SESSION, accessToken: TOKEN, topicLabel: "פרשת וישלח", ageLabel: "6–8" });

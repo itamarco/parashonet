@@ -12,7 +12,7 @@ const AGE_GUIDE: Record<Age, string> = {
 };
 
 // ---------------------------------------------------------------------------
-// Templates. They live only in the database (prompt_settings) and are edited in /admin.
+// Templates. They live only in Redis (the `prompts` hash) and are edited in /admin.
 // `{{name}}` placeholders are filled when the prompt is built; see PROMPT_FIELDS.
 // ---------------------------------------------------------------------------
 

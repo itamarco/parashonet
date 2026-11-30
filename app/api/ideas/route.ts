@@ -28,7 +28,7 @@ export async function POST(req: Request): Promise<Response> {
 
     await enforceRateLimit(db, req, { freeTopic: topic.kind === "free" });
     const { ideas } = await callLlm(() => generateIdeas(topic, age, { clientIp: getClientIp(req.headers) }));
-    await saveIdeaSet(db, { key, topic: topic.label, age, ideas });
+    await saveIdeaSet(db, { key, ideas });
     return Response.json({ topic, age, ideas, cached: false });
   });
 }

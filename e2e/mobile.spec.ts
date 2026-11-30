@@ -67,7 +67,7 @@ test("age dropdown in the chat rewrites the story for the new age, and + keeps t
   const revise = page.waitForRequest("**/api/revise");
   await age.selectOption("9-12");
   expect((await revise).postDataJSON()).toMatchObject({ request: "התאם את התוכן לגילאי 9–12", age: "9-12" });
-  await expect(page.getByTestId("thread").getByText("התאם את התוכן לגילאי 9–12")).toBeVisible();
+  await expect(page.getByTestId("thread").getByText("התאם את התוכן לגילאי 9–12", { exact: true })).toBeVisible();
   await expect(page.getByText(/זו גרסה 2/)).toBeVisible();
   await expect(story).toContainText("גיל 9–12");
 

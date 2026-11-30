@@ -1,6 +1,4 @@
-import { sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { rateLimits } from "@/db/schema";
 
 export const DEFAULT_LIMIT = 20;
 export const DEFAULT_WINDOW_MS = 60 * 60 * 1000;
@@ -27,8 +25,8 @@ function configuredLimit(): number {
 
 /**
  * Counts one request for `ip` in the current fixed window and reports whether it
- * is within the limit. Uses a single atomic upsert, so it is safe under concurrency
- * and works with the Neon HTTP driver (no transactions needed).
+ * is within the limit. One atomic INCR per window key (`rl:{ip}:{windowStartMs}`);
+ * the key expires with its window, so old counters clean themselves up.
  */
 export async function checkRateLimit(db: Db, ip: string, options: RateLimitOptions = {}): Promise<RateLimitResult> {
   const limit = options.limit ?? configuredLimit();
@@ -36,16 +34,7 @@ export async function checkRateLimit(db: Db, ip: string, options: RateLimitOptio
   const now = options.now ?? new Date();
   const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs);
 
-  const [row] = await db
-    .insert(rateLimits)
-    .values({ ip, windowStart, count: 1 })
-    .onConflictDoUpdate({
-      target: [rateLimits.ip, rateLimits.windowStart],
-      set: { count: sql`${rateLimits.count} + 1` },
-    })
-    .returning({ count: rateLimits.count });
-
-  const count = row.count;
+  const count = await db.incr(`rl:${ip}:${windowStart.getTime()}`, Math.ceil(windowMs / 1000));
   return {
     allowed: count <= limit,
     count,

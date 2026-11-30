@@ -5,7 +5,7 @@ function redact(text: string): string {
   let safe = text;
   if (typeof window === "undefined") {
     for (const [key, value] of Object.entries(process.env)) {
-      if (value && /SECRET|TOKEN|PASSWORD|API_KEY|DATABASE_URL/i.test(key)) {
+      if (value && /SECRET|TOKEN|PASSWORD|API_KEY|REDIS_URL|KV_URL/i.test(key)) {
         safe = safe.split(value).join("[REDACTED]");
       }
     }

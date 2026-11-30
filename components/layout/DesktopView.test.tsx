@@ -52,7 +52,6 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 afterAll(async () => {
   vi.unstubAllEnvs();
-  await state.client?.close();
 });
 
 const chat = () => screen.getByRole("region", { name: "שיחה" });

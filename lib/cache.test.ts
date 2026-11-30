@@ -1,8 +1,9 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { PGlite } from "@electric-sql/pglite";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db";
 import { createTestDb } from "@/tests/db";
+import type { MemoryDb } from "@/db/memory";
 import {
+  CACHE_TTL_SECONDS,
   clearCache,
   createVersion,
   getIdeaSet,
@@ -16,12 +17,10 @@ import {
 } from "./cache";
 
 let db: Db;
-let client: PGlite;
 
-beforeEach(async () => {
-  ({ db, client } = await createTestDb());
+beforeEach(() => {
+  db = createTestDb();
 });
-afterAll(() => client?.close());
 
 describe("keys", () => {
   it("builds idea-set keys from topic and age", () => {
@@ -49,14 +48,14 @@ describe("idea sets and stories", () => {
     const key = ideaSetKey("parsha:Vayishlach", "6-8");
     expect(await getIdeaSet(db, key)).toBeNull();
     const ideas = [{ title: "המתנה של יעקב" }];
-    await saveIdeaSet(db, { key, topic: "וישלח", age: "6-8", ideas });
+    await saveIdeaSet(db, { key, ideas });
     expect(await getIdeaSet(db, key)).toEqual(ideas);
   });
 
   it("keeps the first idea set when two writes race", async () => {
     const key = ideaSetKey("holiday:Chanukah", "3-5");
-    await saveIdeaSet(db, { key, topic: "חנוכה", age: "3-5", ideas: ["first"] });
-    await saveIdeaSet(db, { key, topic: "חנוכה", age: "3-5", ideas: ["second"] });
+    await saveIdeaSet(db, { key, ideas: ["first"] });
+    await saveIdeaSet(db, { key, ideas: ["second"] });
     expect(await getIdeaSet(db, key)).toEqual(["first"]);
   });
 
@@ -64,17 +63,31 @@ describe("idea sets and stories", () => {
     const key = storyKey("parsha:Vayishlach", "המתנה של יעקב", "6-8");
     expect(await getStory(db, key)).toBeNull();
     const story = { title: "המתנה של יעקב", paragraphs: ["א"], activities: [] };
-    await saveStory(db, { key, story, model: "mock" });
-    await saveStory(db, { key, story: { title: "other" }, model: "mock" });
+    await saveStory(db, { key, story });
+    await saveStory(db, { key, story: { title: "other" } });
     expect(await getStory(db, key)).toEqual(story);
+  });
+});
+
+describe("expiry", () => {
+  it("keeps request-time ideas, stories and versions for 90 days, seeded ideas forever", async () => {
+    const mem = db as MemoryDb;
+    await saveIdeaSet(db, { key: "a|6-8", ideas: [] });
+    await saveIdeaSet(db, { key: "seeded|6-8", ideas: [] }, { permanent: true });
+    await saveStory(db, { key: "a|6-8|x", story: {} });
+    const v1 = await createVersion(db, { sessionId: "s1", story: {} });
+    expect(mem.ttl("idea:a|6-8")).toBe(CACHE_TTL_SECONDS);
+    expect(mem.ttl("idea:seeded|6-8")).toBeNull();
+    expect(mem.ttl("story:a|6-8|x")).toBe(CACHE_TTL_SECONDS);
+    expect(mem.ttl(`ver:${v1.id}`)).toBe(CACHE_TTL_SECONDS);
   });
 });
 
 describe("clearCache", () => {
   it("removes idea sets and stories but keeps story versions", async () => {
-    await saveIdeaSet(db, { key: "a|6-8", topic: "a", age: "6-8", ideas: [] });
-    await saveIdeaSet(db, { key: "b|3-5", topic: "b", age: "3-5", ideas: [] });
-    await saveStory(db, { key: "a|6-8|x", story: {}, model: "mock" });
+    await saveIdeaSet(db, { key: "a|6-8", ideas: [] });
+    await saveIdeaSet(db, { key: "b|3-5", ideas: [] });
+    await saveStory(db, { key: "a|6-8|x", story: {} });
     const v1 = await createVersion(db, { sessionId: "s1", story: { title: "v1" } });
 
     expect(await clearCache(db)).toEqual({ ideaSets: 2, stories: 1 });

@@ -4,13 +4,14 @@ A Hebrew, right-to-left web app where a parent chats to get three story
 ideas for the weekly portion, a holiday or any topic, then a short story with three
 activities, revisions, and export to Word or Google Docs.
 
-Next.js (App Router) on Vercel · Neon Postgres (Drizzle) · Vercel AI SDK through AI Gateway (model set by `LLM_MODEL`) · `@hebcal/core`.
+Next.js (App Router) on Vercel · Upstash Redis · Vercel AI SDK through AI Gateway (model set by `LLM_MODEL`) · `@hebcal/core`.
 
 ## Environment variables
 
 | Variable | Where | Required | What it is |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | Vercel + local | yes | Neon connection string. Set by the Neon integration on Vercel. Locally, copy it from Neon or `vercel env pull`. `pglite:memory` gives an in-memory database, only together with `LLM_MOCK=1` (tests, demos). |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Vercel + local | yes | Upstash Redis REST URL and token. Set by the Upstash integration on Vercel; locally, `vercel env pull`. `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` also work and win if both are set. |
+| `DB_MEMORY` | local only | no | `1` uses an in-memory store seeded with the default prompts, only together with `LLM_MOCK=1` (tests, e2e, demos). |
 | `LLM_MODEL` | Vercel + local | yes | AI Gateway model id, e.g. `google/gemini-2.5-flash`. No default in code: LLM calls fail until it is set. Set it in every Vercel environment. |
 | `AI_GATEWAY_API_KEY` | local only | locally, yes | AI Gateway key for local runs. On Vercel, the gateway uses the project's OIDC token automatically: leave it unset there. |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Vercel + local | no | Google OAuth client id for Google Docs export. Empty: the export sheet offers Word only. Read at build time, so redeploy after changing it. |
@@ -47,12 +48,26 @@ console logs cover failed requests, exports, clipboard/storage fallbacks and unh
 errors or promise rejections. Credentials and email addresses are redacted, and request
 bodies, auth headers and arbitrary error properties are not dumped into logs.
 
+## Data
+
+Everything lives in one Upstash Redis store. Values are JSON strings unless noted.
+
+| Key | Value | Expires |
+| --- | --- | --- |
+| `idea:{topicKey}\|{age}` | Three idea cards | 90 days; never for seeded ones |
+| `story:{topicKey}\|{age}\|{ideaTitle}` | Cached story with activities | 90 days |
+| `ver:{uuid}` | Story version: session, parent, number, story, change request | 90 days |
+| `rl:{counter}:{windowStartMs}` | Rate-limit counter (integer) | End of its window |
+| `admin:sess:{sha256(token)}` | Password tag of an admin session | 72 hours |
+| `prompts` | Hash: one field per prompt (`system`, `ideas`, `story`, `revise`, `ageChange`) | Never |
+
 ## Prompt admin
 
 `/admin` edits the LLM prompts (system, ideas, story, revise) and the age-change message. Log in
-with `ADMIN_PASSWORD`. The `prompt_settings` table is the only source of prompts: there are no
-defaults in code. Migration `0002_seed_prompts` seeds the initial text (it keeps rows that already
-exist); a missing row makes the LLM calls fail. Edits are used by the next LLM call.
+with `ADMIN_PASSWORD`. The `prompts` hash in Redis is the only source of prompts at runtime.
+`npm run seed:prompts` writes the starting text from `db/defaultPrompts.ts` (only missing prompts,
+so admin edits are kept); a missing prompt makes the LLM calls fail. Each server instance caches
+prompts for a minute, so an edit reaches every instance within a minute.
 Templates use `{{placeholders}}` (listed on the page); required ones are checked on save.
 Ideas and stories already in the cache are not regenerated.
 
@@ -60,44 +75,43 @@ Ideas and stories already in the cache are not regenerated.
 
 ```bash
 npm install
-cp .env.example .env.local      # fill DATABASE_URL and AI_GATEWAY_API_KEY
-npm run db:migrate              # create the tables on Neon
+cp .env.example .env.local      # fill the Redis URL/token and AI_GATEWAY_API_KEY
+npm run seed:prompts            # write the starting prompts to Redis
 npm run seed:ideas -- --dry-run # see which idea sets are missing
 npm run seed:ideas              # ~220 LLM calls, once; safe to rerun
 npm run dev
 ```
 
-Quick demo with no Neon and no LLM:
+Quick demo with no Redis and no LLM:
 
 ```bash
-LLM_MOCK=1 DATABASE_URL=pglite:memory npm run dev
+LLM_MOCK=1 DB_MEMORY=1 npm run dev
 ```
 
 ## Tests
 
 | Command | What it runs |
 | --- | --- |
-| `npm run test` | Vitest: unit, component and API route tests (in-memory Postgres, mock LLM). |
-| `npm run e2e` | Playwright: builds the app, starts it on port 3100 with `LLM_MOCK=1` and `DATABASE_URL=pglite:memory`, and runs the mobile (390×844) and desktop (1440) flows. First time: `npx playwright install chromium`. |
+| `npm run test` | Vitest: unit, component and API route tests (in-memory store, mock LLM). |
+| `npm run e2e` | Playwright: builds the app, starts it on port 3100 with `LLM_MOCK=1` and `DB_MEMORY=1`, and runs the mobile (390×844) and desktop (1440) flows. First time: `npx playwright install chromium`. |
 | `npm run lint` / `npm run typecheck` | ESLint and `tsc`. |
 
-No test needs Neon, an LLM key or the network.
+No test needs Redis, an LLM key or the network.
 
 ## Deploy on Vercel
 
 1. **Project.** Import the repository in Vercel (framework: Next.js; defaults are fine).
-2. **Neon.** In the project, open *Storage* → *Create Database* → *Neon* (Vercel Marketplace),
-   and connect it to the project for Production and Preview. This sets `DATABASE_URL`.
-   Optional: enable Neon preview branches so each preview deploy gets its own database branch.
-3. **Tables and seed.** From your machine, against the Neon database:
+2. **Redis.** In the project, open *Storage* → *Create Database* → *Upstash for Redis*
+   (Vercel Marketplace), and connect it to all environments. This sets `KV_REST_API_URL` and
+   `KV_REST_API_TOKEN`. Production, Preview and Development share this one store, so prompt
+   edits made on a preview apply to production too.
+3. **Seed.** From your machine:
    ```bash
    vercel link
-   vercel env pull .env.local   # brings DATABASE_URL (and a short-lived OIDC token)
-   npm run db:migrate
-   npm run seed:ideas           # with AI_GATEWAY_API_KEY in .env.local; review the ideas before launch
+   vercel env pull .env.local   # brings the Redis URL/token (and a short-lived OIDC token)
+   npm run seed:prompts
+   npm run seed:ideas           # optional; with AI_GATEWAY_API_KEY in .env.local; review the ideas before launch
    ```
-   With Neon preview branches, run `db:migrate` against each new branch, or let branches
-   inherit from a parent that is already migrated.
 4. **AI Gateway.** In the Vercel dashboard, enable *AI Gateway* for the team. Deployed
    functions authenticate with OIDC, so no key is needed. The gateway needs a credit card
    on file, and many models (e.g. Anthropic ones) need prepaid AI Gateway credits: the
@@ -154,6 +168,7 @@ Record each real-LLM preview check here.
 | `lib/llm` | AI Gateway client (the only provider-specific file), prompts, schemas, mock |
 | `lib/topics.ts`, `lib/cache.ts`, `lib/rateLimit.ts` | Topic normalisation (hebcal), cache keys and storage, per-IP limit |
 | `lib/export` | RTL .docx builder and Google Drive upload |
-| `db/` | Drizzle schema and migrations |
-| `scripts/seed-ideas.ts` | Pre-generates idea sets for every portion and holiday |
+| `db/` | Store interface (Upstash Redis, in-memory for tests) and default prompts |
+| `scripts/seed-ideas.ts` | Pre-generates idea sets for every portion and holiday (never expire) |
+| `scripts/seed-prompts.ts` | Writes missing prompts from `db/defaultPrompts.ts` to Redis |
 | `e2e/` | Playwright flows |

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { post, resetDb, state } from "./harness";
 
 vi.mock("@/db", () => ({ getDb: () => state.db }));
@@ -25,7 +25,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-afterAll(async () => { await state.client?.close(); });
 
 describe("POST /api/feedback", () => {
   it("sends to the configured recipient with the existing Langfuse session and server timestamp", async () => {

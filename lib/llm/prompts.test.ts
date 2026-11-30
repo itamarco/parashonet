@@ -10,7 +10,7 @@ import {
   type PromptTemplates,
 } from "./prompts";
 
-// The prompts the migrations seed into the database.
+// The prompts a freshly seeded store starts with (db/defaultPrompts.ts).
 let PROMPTS: PromptTemplates;
 beforeAll(async () => {
   PROMPTS = await seededPrompts();
@@ -33,8 +33,9 @@ describe("prompts", () => {
     expect(ideasPrompt(free, "9-12", PROMPTS).prompt).toContain("הנושא: חברות");
   });
 
-  it("story prompt includes the chosen idea and the sample story", () => {
-    const { prompt } = storyPrompt(parsha, { title: "התיבה", description: "נח בונה תיבה" }, "6-8", PROMPTS);
+  it("story prompt includes the chosen idea, and the sample story when the template asks for it", () => {
+    const templates = { ...PROMPTS, story: `${PROMPTS.story}\n{{sample_story}}` };
+    const { prompt } = storyPrompt(parsha, { title: "התיבה", description: "נח בונה תיבה" }, "6-8", templates);
     expect(prompt).toContain("התיבה — נח בונה תיבה");
     expect(prompt).toContain("גיל 6–8");
     expect(prompt).toContain(SAMPLE_STORY.paragraphs[0]);

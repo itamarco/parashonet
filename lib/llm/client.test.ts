@@ -9,7 +9,7 @@ import { seededPrompts } from "@/tests/db";
 import type { PromptTemplates } from "./prompts";
 import { IdeasSchema, MAX_PARAGRAPHS, StorySchema } from "./schemas";
 
-// Prompts come from the database; these tests use the ones the migrations seed.
+// Prompts come from Redis; these tests use the default ones a seeded store starts with.
 vi.mock("@/db", () => ({ getDb: async () => ({}) }));
 const seeded = vi.hoisted(() => ({ prompts: undefined as unknown as PromptTemplates }));
 vi.mock("./promptStore", () => ({ loadPrompts: vi.fn(async () => seeded.prompts) }));
@@ -128,7 +128,7 @@ describe("model mode", () => {
     expect(IdeasSchema.parse(ideas)).toEqual(SAMPLE_IDEAS);
     expect(calls).toHaveLength(1);
     const sent = JSON.stringify(calls[0]);
-    expect(sent).toContain("כותב סיפורים לילדים");
+    expect(sent).toContain(JSON.stringify(seeded.prompts.system.slice(0, 40)).slice(1, -1));
     expect(sent).toContain("פרשת וישלח");
     expect(sent).toContain("גיל 3–5");
   });

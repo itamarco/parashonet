@@ -48,7 +48,6 @@ beforeEach(async () => {
 
 afterAll(async () => {
   vi.unstubAllEnvs();
-  await state.client?.close();
 });
 
 async function json(res: Response) {
@@ -84,7 +83,7 @@ describe("POST /api/ideas", () => {
   });
 
   it("does not call the LLM for a pre-seeded idea set", async () => {
-    await saveIdeaSet(state.db!, { key: ideaSetKey("holiday:Chanukah", "3-5"), topic: "חנוכה", age: "3-5", ideas: SAMPLE_IDEAS.ideas });
+    await saveIdeaSet(state.db!, { key: ideaSetKey("holiday:Chanukah", "3-5"), ideas: SAMPLE_IDEAS.ideas });
     const body = await json(await ideasPOST(post("/api/ideas", { topic: "חנוכה", age: "3-5" })));
     expect(body.cached).toBe(true);
     expect(llm.generateIdeas).not.toHaveBeenCalled();
@@ -133,7 +132,6 @@ describe("POST /api/story", () => {
     await saveStory(state.db!, {
       key: storyKey("parsha:Vayishlach", idea.title, "6-8"),
       story: SAMPLE_STORY,
-      model: "seed",
     });
     const a = await newStory("session-a");
     const b = await newStory("session-b");
@@ -162,7 +160,7 @@ describe("POST /api/story", () => {
   });
 
   it("ignores the client's description and uses the cached idea card's", async () => {
-    await saveIdeaSet(state.db!, { key: ideaSetKey("parsha:Vayishlach", "6-8"), topic: "וישלח", age: "6-8", ideas: SAMPLE_IDEAS.ideas });
+    await saveIdeaSet(state.db!, { key: ideaSetKey("parsha:Vayishlach", "6-8"), ideas: SAMPLE_IDEAS.ideas });
     const card = SAMPLE_IDEAS.ideas[0];
     const res = await storyPOST(
       post("/api/story", {
@@ -182,7 +180,7 @@ describe("POST /api/story", () => {
   });
 
   it("drops the description for a title that is not a cached idea card", async () => {
-    await saveIdeaSet(state.db!, { key: ideaSetKey("parsha:Vayishlach", "6-8"), topic: "וישלח", age: "6-8", ideas: SAMPLE_IDEAS.ideas });
+    await saveIdeaSet(state.db!, { key: ideaSetKey("parsha:Vayishlach", "6-8"), ideas: SAMPLE_IDEAS.ideas });
     const res = await storyPOST(
       post("/api/story", {
         topic: "וישלח",

@@ -1,8 +1,6 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
-import { promptSettings } from "@/db/schema";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PromptTemplates } from "@/lib/llm/prompts";
-import { loadPrompts } from "@/lib/llm/promptStore";
+import { loadPrompts, savePrompts } from "@/lib/llm/promptStore";
 import { seededPrompts } from "@/tests/db";
 import { post, resetDb, state } from "./harness";
 
@@ -28,9 +26,6 @@ beforeEach(async () => {
   await resetDb();
 });
 afterEach(() => vi.unstubAllEnvs());
-afterAll(async () => {
-  await state.client?.close();
-});
 
 /** Logs in and returns the "name=value" cookie pair. */
 async function sessionCookie(): Promise<string> {
@@ -143,7 +138,7 @@ describe("/api/admin/prompts", () => {
   });
 
   it("/api/chat-settings fails when the prompt is missing from the database", async () => {
-    await state.db!.delete(promptSettings).where(eq(promptSettings.key, "ageChange"));
+    await savePrompts(state.db!, { ageChange: "" });
     expect((await settings.GET()).status).toBe(500);
   });
 
@@ -168,13 +163,13 @@ describe("/api/admin/cache", () => {
   }
 
   it("requires a session", async () => {
-    await saveIdeaSet(state.db!, { key: "k|6-8", topic: "t", age: "6-8", ideas: [] });
+    await saveIdeaSet(state.db!, { key: "k|6-8", ideas: [] });
     expect((await cache.DELETE(del())).status).toBe(401);
     expect(await getIdeaSet(state.db!, "k|6-8")).not.toBeNull();
   });
 
   it("wipes the cache and returns the removed counts", async () => {
-    await saveIdeaSet(state.db!, { key: "k|6-8", topic: "t", age: "6-8", ideas: [] });
+    await saveIdeaSet(state.db!, { key: "k|6-8", ideas: [] });
     const res = await cache.DELETE(del(await sessionCookie()));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ideaSets: 1, stories: 0 });

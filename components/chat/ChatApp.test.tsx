@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
-import { promptSettings } from "@/db/schema";
 import { SAMPLE_SHORT_PARAGRAPHS, SAMPLE_STORY } from "@/lib/llm/mock";
 import type { Topic } from "@/lib/topics";
+import { savePrompts } from "@/lib/llm/promptStore";
 import { resetDb, state } from "@/tests/routes/harness";
 
 // Real route handlers on an in-memory database, with the mock LLM.
@@ -56,7 +55,6 @@ afterEach(() => {
 afterAll(async () => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  await state.client?.close();
 });
 
 const lastCall = (path: string) => fetchMock.mock.calls.filter(([p]) => p === path).at(-1)!;
@@ -165,10 +163,7 @@ describe("ChatApp", () => {
   });
 
   it("changing the age after the story sends the age-change request from /admin", async () => {
-    await state.db!
-      .update(promptSettings)
-      .set({ value: "כתוב מחדש לגילאי {{age}}" })
-      .where(eq(promptSettings.key, "ageChange"));
+    await savePrompts(state.db!, { ageChange: "כתוב מחדש לגילאי {{age}}" });
     const story = await reachStory();
     await waitFor(() => expect(fetchMock.mock.calls.some(([p]) => p === "/api/chat-settings")).toBe(true));
     // Let the settings response land.

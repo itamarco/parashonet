@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getDb, type Db } from "@/db";
 import { ageField, callLlm, enforceNotBot, enforceRateLimit, handle, readBody, sessionIdField } from "@/lib/api";
 import { type Age, createVersion, getIdeaSet, getStory, ideaSetKey, saveStory, storyKey } from "@/lib/cache";
-import { generateStory, modelName } from "@/lib/llm/client";
+import { generateStory } from "@/lib/llm/client";
 import type { Idea, Story } from "@/lib/llm/schemas";
 import { getClientIp } from "@/lib/rateLimit";
 import { normaliseText, normaliseTopic } from "@/lib/topics";
@@ -47,7 +47,7 @@ export async function POST(req: Request): Promise<Response> {
     if (!story) {
       await enforceRateLimit(db, req, { freeTopic: topic.kind === "free" });
       story = await callLlm(() => generateStory(topic, idea, age, { sessionId, clientIp: getClientIp(req.headers) }));
-      await saveStory(db, { key, story, model: modelName() });
+      await saveStory(db, { key, story });
     }
 
     const version = await createVersion(db, { sessionId, story });

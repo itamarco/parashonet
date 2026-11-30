@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = 3100;
 
 /**
- * E2E with the mock LLM and an in-memory database: no Neon, no LLM, no network.
+ * E2E with the mock LLM and an in-memory store: no Redis, no LLM, no network.
  * `npm run e2e` builds the app and starts it on port 3100.
  */
 export default defineConfig({
@@ -40,7 +40,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     env: {
       LLM_MOCK: "1",
-      DATABASE_URL: "pglite:memory",
+      DB_MEMORY: "1",
       RATE_LIMIT_PER_HOUR: "10000",
       LLM_DAILY_LIMIT: "100000",
       EXPORT_LIMIT_PER_HOUR: "10000",

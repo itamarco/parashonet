@@ -1,16 +1,13 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { PGlite } from "@electric-sql/pglite";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db";
 import { createTestDb } from "@/tests/db";
 import { checkRateLimit, DEFAULT_LIMIT, getClientIp } from "./rateLimit";
 
 let db: Db;
-let client: PGlite;
 
-beforeEach(async () => {
-  ({ db, client } = await createTestDb());
+beforeEach(() => {
+  db = createTestDb();
 });
-afterAll(() => client?.close());
 
 const NOW = new Date("2026-11-25T10:15:00Z");
 

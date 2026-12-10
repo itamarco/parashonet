@@ -5,5 +5,7 @@ afterEach(async () => {
   if (typeof document !== "undefined") {
     const { cleanup } = await import("@testing-library/react");
     cleanup();
+    // The chat is saved in localStorage; start each test with none.
+    window.localStorage.clear();
   }
 });

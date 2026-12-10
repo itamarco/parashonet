@@ -17,7 +17,7 @@ export function feedbackTests() {
     await page.route("**/api/feedback", async (route) => {
       const body = route.request().postDataJSON();
       expect(body.message).toBe("כדאי להוסיף עוד סיפורים");
-      expect(body.sessionId).toBe(await page.evaluate(() => localStorage.getItem("parashonet.sessionId")));
+      expect(body.sessionId).toMatch(/^[0-9a-f-]{36}$/);
       await route.fulfill({ json: { ok: true } });
     });
     await field.fill("כדאי להוסיף עוד סיפורים");

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SAMPLE_SHORT_PARAGRAPHS, SAMPLE_STORY } from "@/lib/llm/mock";
 import type { Topic } from "@/lib/topics";
@@ -70,6 +70,29 @@ async function reachStory() {
 }
 
 describe("ChatApp", () => {
+  it("restores the chat after a refresh, with the same session; new story clears it", async () => {
+    await reachStory();
+    const storySession = JSON.parse(lastCall("/api/story")[1].body).sessionId;
+    cleanup();
+
+    // A refresh: a fresh render restores the story from localStorage.
+    render(<ChatApp weekly={weekly} />);
+    const story = await screen.findByTestId("story-card");
+    expect(within(story).getByRole("heading", { level: 2 }).textContent).toBe(SAMPLE_STORY.title);
+
+    // Revising still works: the same session owns the version.
+    fireEvent.click(chip("קצר יותר"));
+    await screen.findByText(/זו גרסה 2/);
+    expect(JSON.parse(lastCall("/api/revise")[1].body).sessionId).toBe(storySession);
+
+    fireEvent.click(screen.getByRole("button", { name: "סיפור חדש" }));
+    expect(window.localStorage.getItem("parashonet.chat")).toBeNull();
+    cleanup();
+    render(<ChatApp weekly={weekly} />);
+    expect(chip("פרשת השבוע — וישלח")).toBeTruthy();
+    expect(screen.queryByTestId("story-card")).toBeNull();
+  });
+
   it("runs the full flow: chip → idea → story → change chip → export sheet", async () => {
     render(<ChatApp weekly={weekly} />);
 
@@ -274,7 +297,6 @@ describe("export", () => {
     });
     // The token goes only to our route, which sends it to Drive.
     expect(JSON.parse(fetchMock.mock.calls.find((c) => c[0] === "/api/export/gdoc")![1].body).accessToken).toBe("ya29.token");
-    expect(window.localStorage.getItem("parashonet.sessionId")).not.toContain("ya29");
     expect(JSON.stringify({ ...window.localStorage })).not.toContain("ya29.token");
 
     // A new version hides the bar (it belongs to the exported version).

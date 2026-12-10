@@ -6,6 +6,7 @@ import {
   ageChangeRequest,
   flowReducer,
   initialState,
+  isBlank,
   sendAction,
   storyToText,
   viewedVersion,
@@ -16,7 +17,7 @@ import {
 import type { Idea } from "@/lib/llm/schemas";
 import type { Topic } from "@/lib/topics";
 import { postJson } from "./api";
-import { getSessionId } from "./session";
+import { getSessionId, loadChat, saveChat, startNewSession } from "./session";
 import { fetchLogged } from "@/lib/clientRequest";
 import { logError } from "@/lib/logger";
 
@@ -67,6 +68,20 @@ export function useChatFlow() {
     dispatch(action);
     return after;
   }, []);
+
+  // The chat survives a refresh or a new visit (up to 7 days). Restored after mount so the server HTML matches.
+  const saved = useRef<FlowState | null>(null);
+  useEffect(() => {
+    const restored = loadChat();
+    if (!restored) return;
+    saved.current = restored;
+    apply({ type: "restore", state: restored });
+  }, [apply]);
+  useEffect(() => {
+    if (state === saved.current || isBlank(state)) return;
+    saved.current = state;
+    saveChat(state);
+  }, [state]);
 
   // Age-change message from /admin (database only). Loaded on mount; a failed load is retried on the next age change.
   const ageMessage = useRef<Promise<string | null> | null>(null);
@@ -196,7 +211,10 @@ export function useChatFlow() {
     copy: () => void copy(),
     setAge,
     showVersion: (index: number) => apply({ type: "showVersion", index }),
-    reset: () => apply({ type: "reset" }),
+    reset: () => {
+      startNewSession();
+      apply({ type: "reset" });
+    },
     openSheet: () => apply({ type: "openSheet" }),
     closeSheet: () => apply({ type: "closeSheet" }),
   };

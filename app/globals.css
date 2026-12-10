@@ -718,9 +718,3 @@ html {
 .memorial__title a:hover {
   color: var(--coral);
 }
-
-.memorial__blessing {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 18px;
-}

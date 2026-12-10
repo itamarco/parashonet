@@ -7,7 +7,10 @@ import {
   chipsFor,
   flowReducer,
   initialState,
+  INTERRUPTED_MESSAGE,
+  isBlank,
   loadingTextFor,
+  resumeState,
   placeholderFor,
   REVISION_CHIPS,
   sendAction,
@@ -217,5 +220,39 @@ describe("selectors", () => {
     expect(text.startsWith(`${SAMPLE_STORY.title}\n\n${SAMPLE_STORY.paragraphs[0]}`)).toBe(true);
     expect(text).toContain("בואו נשחק!");
     expect(text).toContain(`• ${SAMPLE_STORY.activities[2].title}: ${SAMPLE_STORY.activities[2].text}`);
+  });
+});
+
+describe("resumeState", () => {
+  it("rejects values that are not a saved chat", () => {
+    expect(resumeState(null)).toBeNull();
+    expect(resumeState("x")).toBeNull();
+    expect(resumeState({ ...initialState(), step: "other" })).toBeNull();
+    expect(resumeState({ ...initialState(), versions: undefined })).toBeNull();
+  });
+
+  it("keeps a finished story and closes the sheet", () => {
+    const s = { ...run(...toStory), sheetOpen: true, copied: true };
+    expect(resumeState(JSON.parse(JSON.stringify(s)))).toEqual({ ...s, sheetOpen: false, copied: false });
+  });
+
+  it("turns running requests into errors the parent can retry", () => {
+    const ideas = resumeState(run(toStory[0]))!;
+    expect(ideas).toMatchObject({ step: "topic", loading: false, error: INTERRUPTED_MESSAGE });
+
+    const writing = resumeState(run(...toStory.slice(0, 3)))!;
+    expect(writing).toMatchObject({ step: "ideas", choice: "", loading: false, error: INTERRUPTED_MESSAGE });
+    expect(writing.ideas).toHaveLength(SAMPLE_IDEAS.ideas.length);
+
+    const revising = resumeState(run(...toStory, { type: "requestRevision", text: "קצר יותר" }))!;
+    expect(revising.loading).toBe(false);
+    expect(revising.revisions).toEqual([{ id: 1, text: "קצר יותר", status: "error", reply: INTERRUPTED_MESSAGE }]);
+  });
+
+  it("restore replaces the state; a blank chat is not worth saving", () => {
+    const saved = run(...toStory);
+    expect(flowReducer(initialState(), { type: "restore", state: saved })).toBe(saved);
+    expect(isBlank(initialState())).toBe(true);
+    expect(isBlank(run(toStory[0]))).toBe(false);
   });
 });

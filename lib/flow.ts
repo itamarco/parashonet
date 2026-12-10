@@ -57,6 +57,7 @@ export type FlowState = {
 export type FlowAction =
   | { type: "setAge"; age: Age }
   | { type: "reset" }
+  | { type: "restore"; state: FlowState }
   | { type: "submitTopic"; text: string }
   | { type: "ideasLoaded"; run: number; topic: Topic; ideas: Idea[] }
   | { type: "ideasFailed"; run: number; message: string }
@@ -96,6 +97,48 @@ export function canChangeAge(state: FlowState): boolean {
   return !state.loading && state.step !== "writing";
 }
 
+/** True before the parent has done anything; such a chat is not saved. */
+export function isBlank(state: FlowState): boolean {
+  return state.step === "topic" && !state.topicText && !state.error;
+}
+
+export const INTERRUPTED_MESSAGE = "הבקשה נקטעה כשהדף נטען מחדש. נסו שוב.";
+
+const STEPS: readonly Step[] = ["topic", "ideas", "writing", "story"];
+
+/**
+ * Turns a chat saved before a refresh back into state. Requests that were
+ * running are gone, so they become errors the parent can retry.
+ * Returns null when `value` does not look like a saved chat.
+ */
+export function resumeState(value: unknown): FlowState | null {
+  const s = value as FlowState | null;
+  if (
+    !s ||
+    typeof s !== "object" ||
+    !STEPS.includes(s.step) ||
+    !AGE_ORDER.includes(s.age) ||
+    !Array.isArray(s.ideas) ||
+    !Array.isArray(s.versions) ||
+    !Array.isArray(s.revisions)
+  ) {
+    return null;
+  }
+  const state: FlowState = { ...s, loading: false, sheetOpen: false, copied: false };
+  if (s.step === "ideas" && s.loading) {
+    return { ...state, step: "topic", error: INTERRUPTED_MESSAGE };
+  }
+  if (s.step === "writing") {
+    return { ...state, step: "ideas", choice: "", error: INTERRUPTED_MESSAGE };
+  }
+  return {
+    ...state,
+    revisions: s.revisions.map((r) =>
+      r.status === "pending" ? { ...r, status: "error", reply: INTERRUPTED_MESSAGE } : r,
+    ),
+  };
+}
+
 export function revisionReply(version: number): string {
   return `עדכנתי את הסיפור — זו גרסה ${version}. רוצים עוד שינוי?`;
 }
@@ -111,6 +154,9 @@ export function flowReducer(state: FlowState, action: FlowAction): FlowState {
 
     case "reset":
       return initialState(state.age, state.run + 1);
+
+    case "restore":
+      return action.state;
 
     case "submitTopic": {
       const text = action.text.trim();

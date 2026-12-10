@@ -18,6 +18,7 @@ import type { Idea } from "@/lib/llm/schemas";
 import type { Topic } from "@/lib/topics";
 import { postJson } from "./api";
 import { getSessionId, loadChat, saveChat, startNewSession } from "./session";
+import { trackChat } from "./trackChat";
 import { fetchLogged } from "@/lib/clientRequest";
 import { logError } from "@/lib/logger";
 
@@ -75,7 +76,7 @@ export function useChatFlow() {
     const restored = loadChat();
     if (!restored) return;
     saved.current = restored;
-    apply({ type: "restore", state: restored });
+    if (apply({ type: "restore", state: restored })) trackChat("Chat Restored", restored, { step: restored.step });
   }, [apply]);
   useEffect(() => {
     if (state === saved.current || isBlank(state)) return;
@@ -109,12 +110,14 @@ export function useChatFlow() {
     async (text: string) => {
       const s = apply({ type: "submitTopic", text });
       if (!s) return;
+      trackChat("Topic Submitted", s);
       const res = await postJson<IdeasResponse>("/api/ideas", { topic: s.topicText, age: s.age });
-      apply(
+      const after = apply(
         res.ok
           ? { type: "ideasLoaded", run: s.run, topic: res.data.topic, ideas: res.data.ideas }
           : { type: "ideasFailed", run: s.run, message: res.error },
       );
+      if (after) trackChat(res.ok ? "Ideas Shown" : "Ideas Failed", after);
     },
     [apply],
   );
@@ -123,6 +126,7 @@ export function useChatFlow() {
     async (title: string) => {
       const s = apply({ type: "pickIdea", title });
       if (!s) return;
+      trackChat("Idea Picked", s, { source: s.ideas.some((idea) => idea.title === s.choice) ? "card" : "own" });
       // Title only: the server takes the description from its own cached idea set.
       const res = await postJson<StoryVersionView>("/api/story", {
         topic: s.topicText,
@@ -130,7 +134,7 @@ export function useChatFlow() {
         age: s.age,
         sessionId: getSessionId(),
       });
-      apply(
+      const after = apply(
         res.ok
           ? {
               type: "storyLoaded",
@@ -139,14 +143,16 @@ export function useChatFlow() {
             }
           : { type: "storyFailed", run: s.run, message: res.error },
       );
+      if (after) trackChat(res.ok ? "Story Created" : "Story Failed", after);
     },
     [apply],
   );
 
   const requestRevision = useCallback(
-    async (text: string) => {
+    async (text: string, kind: "text" | "age" = "text") => {
       const s = apply({ type: "requestRevision", text });
       if (!s || !s.current) return;
+      trackChat("Revision Requested", s, { kind, from_version: s.current.version });
       const id = s.revisions[s.revisions.length - 1].id;
       const res = await postJson<StoryVersionView>("/api/revise", {
         versionId: s.current.versionId,
@@ -154,7 +160,7 @@ export function useChatFlow() {
         age: s.age,
         sessionId: getSessionId(),
       });
-      apply(
+      const after = apply(
         res.ok
           ? {
               type: "revisionLoaded",
@@ -164,6 +170,12 @@ export function useChatFlow() {
             }
           : { type: "revisionFailed", run: s.run, id, message: res.error },
       );
+      if (after) {
+        trackChat(res.ok ? "Revision Created" : "Revision Failed", after, {
+          kind,
+          ...(res.ok ? { version: res.data.version } : {}),
+        });
+      }
     },
     [apply],
   );
@@ -174,7 +186,7 @@ export function useChatFlow() {
       const s = apply({ type: "setAge", age });
       if (s?.step !== "story") return;
       void loadAgeMessage().then((message) => {
-        if (message) void requestRevision(ageChangeRequest(message, age));
+        if (message) void requestRevision(ageChangeRequest(message, age), "age");
         else logError("Age-change message is unavailable; the story was not revised");
       });
     },
@@ -199,6 +211,7 @@ export function useChatFlow() {
     if (!viewed) return;
     if (!(await copyText(storyToText(viewed.story)))) return;
     apply({ type: "setCopied", copied: true });
+    trackChat("Story Copied", ref.current, { version: viewed.version });
     clearTimeout(copyTimer.current);
     copyTimer.current = setTimeout(() => apply({ type: "setCopied", copied: false }), COPIED_MS);
   }, [apply]);
@@ -212,10 +225,14 @@ export function useChatFlow() {
     setAge,
     showVersion: (index: number) => apply({ type: "showVersion", index }),
     reset: () => {
+      const before = ref.current;
+      if (!isBlank(before)) trackChat("New Story Started", before, { from_step: before.step });
       startNewSession();
       apply({ type: "reset" });
     },
-    openSheet: () => apply({ type: "openSheet" }),
+    openSheet: () => {
+      if (apply({ type: "openSheet" })) trackChat("Export Sheet Opened", ref.current);
+    },
     closeSheet: () => apply({ type: "closeSheet" }),
   };
 }

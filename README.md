@@ -21,6 +21,7 @@ Next.js (App Router) on Vercel · Upstash Redis · Vercel AI SDK through AI Gate
 | `LLM_DAILY_LIMIT` | Vercel + local | no | LLM calls per day for the whole site. Default 500. An alert email goes out at 75%. |
 | `EXPORT_LIMIT_PER_HOUR` | Vercel + local | no | Word/Google Docs exports per IP per hour. Default 60. |
 | `ADMIN_PASSWORD` | Vercel + local | no | Password for `/admin`, where the LLM prompts (system, ideas, story, revise) are edited. Unset: the admin panel is disabled. Each login gets a random session stored in `admin_sessions`; it ends after 3 days, on logout, or when the password changes. |
+| `NEXT_PUBLIC_MIXPANEL_TOKEN` | Vercel + local | no | Mixpanel project token for product analytics: page views and chat-flow events (topic, ideas, story, revisions, copy, export, feedback). Events carry the chat session id, age and topic kind; free-text topics and chat text are never sent. Empty: analytics off. Read at build time, so redeploy after changing it. |
 | `LLM_MOCK` | local / tests | no | `1` returns the fixed וישלח sample with no LLM calls. Never set it on Vercel. |
 | `FEEDBACK_EMAIL_TO` | Vercel + local | for feedback | Destination email address, e.g. your Gmail address. |
 | `FEEDBACK_EMAIL_FROM` | Vercel + local | for feedback | Sender address on a domain verified in Resend. |

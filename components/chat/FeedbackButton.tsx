@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui";
 import { postJson } from "./api";
 import { getSessionId } from "./session";
+import { track } from "@/lib/analytics";
 import styles from "./feedback.module.css";
 
 function FeedbackDialog({ onClose }: { onClose: () => void }) {
@@ -44,7 +45,10 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
     const result = await postJson("/api/feedback", { message: message.trim(), sessionId: getSessionId() });
     sending.current = false;
     setBusy(false);
-    if (result.ok) setSent(true);
+    if (result.ok) {
+      setSent(true);
+      track("Feedback Sent", { chat_session: getSessionId() });
+    }
     else setError(result.error);
   }
 

@@ -1,4 +1,5 @@
 import { initBotId } from "botid/client/core";
+import { initAnalytics } from "./lib/analytics";
 import { logError } from "./lib/logger";
 
 window.addEventListener("error", (event) => {
@@ -26,3 +27,6 @@ if (process.env.NEXT_PUBLIC_ON_VERCEL) {
     ],
   });
 }
+
+// Mixpanel product analytics; off when NEXT_PUBLIC_MIXPANEL_TOKEN is empty.
+initAnalytics();

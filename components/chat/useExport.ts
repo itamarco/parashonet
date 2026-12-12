@@ -6,6 +6,7 @@ import { docxFileName } from "@/lib/export/filename";
 import { GENERIC_ERROR, NETWORK_ERROR, postJson } from "./api";
 import { GoogleAuthError, googleClientId, loadGoogleIdentity, requestDriveToken } from "./googleAuth";
 import { getSessionId } from "./session";
+import { trackChat } from "./trackChat";
 import type { ChatFlow } from "./useChatFlow";
 import { fetchLogged } from "@/lib/clientRequest";
 import { logError } from "@/lib/logger";
@@ -62,6 +63,7 @@ export function useExport(flow: ChatFlow) {
           return null;
         })) as { error?: string } | null;
         setError(data?.error || GENERIC_ERROR);
+        trackChat("Export Failed", state, { format: "word", reason: "server" });
         return;
       }
       const url = URL.createObjectURL(await res.blob());
@@ -72,14 +74,16 @@ export function useExport(flow: ChatFlow) {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      trackChat("Story Exported", state, { format: "word", version: viewed.version });
       flow.closeSheet();
     } catch (error) {
       logError("Word export download failed", { error });
       setError(NETWORK_ERROR);
+      trackChat("Export Failed", state, { format: "word", reason: "network" });
     } finally {
       setBusy(null);
     }
-  }, [request, busy, viewed, flow]);
+  }, [request, busy, viewed, flow, state]);
 
   const exportGoogle = useCallback(async () => {
     const body = request();
@@ -95,22 +99,26 @@ export function useExport(flow: ChatFlow) {
         const reason = err instanceof GoogleAuthError ? err.reason : "failed";
         logError("Google Drive authorization did not complete", { reason });
         setError(reason === "cancelled" ? EXPORT_MESSAGES.googleCancelled : EXPORT_MESSAGES.googleUnavailable);
+        trackChat("Export Failed", state, { format: "google", reason: reason === "cancelled" ? "cancelled" : "auth" });
         return;
       }
       const res = await postJson<{ id: string; url: string }>("/api/export/gdoc", { ...body, accessToken });
       if (!res.ok) {
         setError(res.error);
+        trackChat("Export Failed", state, { format: "google", reason: "server" });
         return;
       }
       setSaved({ versionId: body.versionId, url: res.data.url });
+      trackChat("Story Exported", state, { format: "google", version: viewed?.version ?? null });
       flow.closeSheet();
     } catch (error) {
       logError("Google Docs export failed in the browser", { error });
       setError(GENERIC_ERROR);
+      trackChat("Export Failed", state, { format: "google", reason: "network" });
     } finally {
       setBusy(null);
     }
-  }, [request, busy, flow]);
+  }, [request, busy, flow, state, viewed]);
 
   const close = useCallback(() => {
     if (busy) return;

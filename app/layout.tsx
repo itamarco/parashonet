@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { Fredoka, Varela_Round } from "next/font/google";
 import "./globals.css";
 
@@ -49,7 +50,12 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="he" dir="rtl" className={`${fredoka.variable} ${varelaRound.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* Vercel Web Analytics. Its script exists only on Vercel (/_vercel/*); elsewhere
+            it 404s and logs a console error, which e2e treats as a failure. */}
+        {process.env.NEXT_PUBLIC_ON_VERCEL && <Analytics />}
+      </body>
     </html>
   );
 }

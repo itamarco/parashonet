@@ -42,6 +42,10 @@ export function initAnalytics(): void {
   import("mixpanel-browser")
     .then(({ default: mixpanel }) => {
       mixpanel.init(token, {
+        // Same-origin proxy (next.config.ts rewrites): ad blockers block api-js.mixpanel.com.
+        api_host: `${window.location.origin}/_mp/api`,
+        // No trailing slash: Next.js would 308-redirect "/track/" to "/track".
+        api_routes: { track: "track", engage: "engage", groups: "groups", record: "record", flags: "flags" },
         track_pageview: "url-with-path",
         autocapture: false,
         persistence: "localStorage",

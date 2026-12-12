@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Fredoka, Varela_Round } from "next/font/google";
 import "./globals.css";
 
@@ -53,14 +52,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="he" dir="rtl" className={`${fredoka.variable} ${varelaRound.variable}`}>
       <body>
         {children}
-        {/* Vercel Web Analytics + Speed Insights. Their scripts exist only on Vercel
-            (/_vercel/*); elsewhere they 404 and log console errors, which e2e treats as failures. */}
-        {process.env.NEXT_PUBLIC_ON_VERCEL && (
-          <>
-            <Analytics />
-            <SpeedInsights />
-          </>
-        )}
+        {/* Vercel Web Analytics. Its script exists only on Vercel (/_vercel/*); elsewhere
+            it 404s and logs a console error, which e2e treats as a failure. */}
+        {process.env.NEXT_PUBLIC_ON_VERCEL && <Analytics />}
       </body>
     </html>
   );

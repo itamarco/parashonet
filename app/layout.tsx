@@ -26,18 +26,18 @@ export const metadata: Metadata = {
         : "http://localhost:3000",
   ),
   title: "מעשה בפרשה",
-  description: "סיפורים קטנים לשבת: סיפור קצר ופעילויות לכל פרשה וחג",
+  description: "מחולל סיפורי פרשת שבוע לילדים",
   openGraph: {
     type: "website",
     locale: "he_IL",
     siteName: "מעשה בפרשה",
     title: "מעשה בפרשה",
-    description: "סיפורים קטנים לשבת: סיפור קצר ופעילויות לכל פרשה וחג",
+    description: "מחולל סיפורי פרשת שבוע לילדים",
   },
   twitter: {
     card: "summary_large_image",
     title: "מעשה בפרשה",
-    description: "סיפורים קטנים לשבת: סיפור קצר ופעילויות לכל פרשה וחג",
+    description: "מחולל סיפורי פרשת שבוע לילדים",
   },
 };
 

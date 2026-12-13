@@ -1,0 +1,78 @@
+<!doctype html>
+<!--
+  Source for app/opengraph-image.png and app/twitter-image.png (1200x630).
+  Re-render: node scripts/render-social-preview.mjs
+-->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Varela+Round&display=block" rel="stylesheet">
+<style>
+  :root { --ink: #2b2160; --accent: #ffc93c; --yellow-soft: #ffe08a; --cream: #fff4cc; --blush: #ffb3a8; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    position: relative;
+    background: var(--accent);
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 64px;
+    padding: 0 80px 0 64px;
+  }
+  .blob { position: absolute; border-radius: 50%; background: var(--yellow-soft); z-index: 0; }
+  .blob.a { width: 300px; height: 300px; left: -110px; top: -130px; }
+  .blob.b { width: 220px; height: 220px; left: 420px; bottom: -150px; }
+  .dot { position: absolute; border-radius: 50%; background: var(--cream); z-index: 0; }
+
+  /* Right side (first in RTL): mascot on a cream badge */
+  .badge {
+    position: relative; z-index: 1; flex-shrink: 0;
+    width: 390px; height: 390px; border-radius: 50%;
+    background: var(--cream);
+    border: 8px solid var(--ink);
+    box-shadow: 14px 14px 0 var(--ink);
+    display: grid; place-items: center;
+  }
+  .badge svg { width: 300px; height: 300px; transform: translateY(-8px); }
+
+  /* Left side: text */
+  .text { position: relative; z-index: 1; flex: 1; }
+  h1 {
+    font-family: "Fredoka", sans-serif; font-weight: 700;
+    font-size: 108px; line-height: 1; white-space: nowrap;
+  }
+  .rule { width: 120px; height: 10px; border-radius: 5px; background: var(--ink); margin: 30px 0 28px; }
+  p {
+    font-family: "Varela Round", sans-serif;
+    font-size: 50px; line-height: 1.25;
+  }
+</style>
+</head>
+<body>
+  <div class="blob a"></div>
+  <div class="blob b"></div>
+  <div class="dot" style="width:26px;height:26px;left:60px;top:470px"></div>
+  <div class="dot" style="width:16px;height:16px;left:110px;top:520px"></div>
+  <div class="dot" style="width:20px;height:20px;left:640px;top:70px"></div>
+
+  <div class="badge">
+    <svg viewBox="4 8 40 36" aria-hidden="true">
+      <path d="M6 12c6-3 12-3 18 1v28c-6-4-12-4-18-1z" fill="#FFFFFF" stroke="#2B2160" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M42 12c-6-3-12-3-18 1v28c6-4 12-4 18-1z" fill="#FFFFFF" stroke="#2B2160" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle cx="15" cy="23" r="2.6" fill="#2B2160"/>
+      <circle cx="33" cy="23" r="2.6" fill="#2B2160"/>
+      <circle cx="12" cy="29" r="2.4" fill="#FFB3A8"/>
+      <circle cx="36" cy="29" r="2.4" fill="#FFB3A8"/>
+      <path d="M20 30c2 3 6 3 8 0" fill="none" stroke="#2B2160" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <div class="text">
+    <h1>מעשה בפרשה</h1>
+    <div class="rule"></div>
+    <p>מחולל סיפורי<br>פרשת שבוע לילדים</p>
+  </div>
+</body>
+</html>

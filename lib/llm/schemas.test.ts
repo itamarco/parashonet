@@ -50,6 +50,17 @@ describe("toIdeas / toStory", () => {
     expect(() => toIdeas({ ideas: [idea("א")] })).toThrow();
   });
 
+  it("accept a long story with questions in their own paragraphs", () => {
+    const paragraphs = Array.from({ length: 18 }, (_, i) => `פסקה ${i + 1}`);
+    const out = toStory({ ...SAMPLE_STORY, paragraphs });
+    expect(out.paragraphs).toHaveLength(18);
+  });
+
+  it("do not ask the model for a fixed small paragraph count", () => {
+    const json = JSON.stringify(z.toJSONSchema(StoryOutputSchema));
+    expect(json).not.toMatch(/3–6|קצרות/);
+  });
+
   it("drop empty paragraphs, trim text and keep three activities", () => {
     const out = toStory({
       title: " כותרת ",

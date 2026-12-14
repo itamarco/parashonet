@@ -29,7 +29,9 @@ export const IdeasOutputSchema = z.object({
 
 export const StoryOutputSchema = z.object({
   title: z.string().describe("שם הסיפור"),
-  paragraphs: z.array(z.string()).describe("פסקאות הסיפור, 3–6 פסקאות קצרות"),
+  paragraphs: z
+    .array(z.string())
+    .describe("פסקאות הסיפור, באורך ובמספר שנדרשו בהנחיות. כל שאלה לילדים היא פסקה נפרדת"),
   activities: z.array(ActivityOutput).describe("בדיוק שלושה משחקים לילדים"),
 });
 
@@ -40,8 +42,11 @@ export type StoryOutput = z.infer<typeof StoryOutputSchema>;
 
 const text = z.string().trim().min(1);
 
-/** Most paragraphs a story may have. */
-export const MAX_PARAGRAPHS = 10;
+/**
+ * Most paragraphs a story may have. A ~500-word story in short paragraphs, with each
+ * question to the children in its own paragraph, needs about 12–18.
+ */
+export const MAX_PARAGRAPHS = 30;
 
 export const IdeaSchema = z.object({
   title: text,

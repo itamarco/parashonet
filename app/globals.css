@@ -440,6 +440,41 @@ html {
   gap: 16px;
 }
 
+/*
+ * Two columns: an app shell exactly one window tall. The chat panel fills the
+ * space under the header, so its composer is always on screen; the story column
+ * scrolls on its own. Below 640px tall, the page scrolls instead.
+ */
+@media (min-width: 980px) {
+  .desk {
+    height: 100dvh;
+    min-height: 640px;
+  }
+
+  .desk__main {
+    min-height: 0;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    padding-bottom: 24px;
+  }
+
+  .desk__chat {
+    position: static;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    /* the panel's hard shadow sits under it, inside .desk__main's padding */
+  }
+
+  .desk__story {
+    min-height: 0;
+    overflow-y: auto;
+    /* room for the story card's 7px shadow and focus outline inside the scroll box */
+    padding: 0 6px 12px;
+    margin: 0 -6px;
+  }
+}
+
 @media (max-width: 979px) {
   .desk__chat {
     flex-basis: 100%;

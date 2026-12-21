@@ -1,10 +1,42 @@
-# מעשה בפרשה
+# מעשה בפרשה · Parashonet
 
-A Hebrew, right-to-left web app where a parent chats to get three story
-ideas for the weekly portion, a holiday or any topic, then a short story with three
-activities, revisions, and export to Word or Google Docs.
+**Short Shabbat stories for kids, made with AI.**
+
+👉 **Live site: [www.parashonet.com](https://www.parashonet.com)**
+
+Parashonet is a Hebrew web app for parents and teachers. Pick this week's Torah
+portion, a holiday, or any topic you like. The app suggests three story ideas. Choose
+one, and you get a short story for your child's age, with three activities to do
+together.
+
+Not happy with the story? Ask for changes in the chat: shorter, more dialogue, more
+humor, add your child as a character. Every change is saved as a new version, so you
+can go back. When you are done, copy the story or export it to Word or Google Docs.
+
+## Screenshots
+
+**Pick a topic and choose one of three ideas**
+
+![Choosing a story idea for the weekly portion](docs/screenshots/ideas.png)
+
+**Read the story, ask for changes, and export it**
+
+![A finished story next to the chat](docs/screenshots/story.png)
+
+## Features
+
+- This week's portion and upcoming holidays are suggested from the Hebrew calendar.
+- Any free-text topic works too, e.g. "friendship in kindergarten".
+- Stories fit the age you pick (3–5, 6–8, 9–12).
+- Revise in plain words; each revision is a new version you can go back to.
+- Export to Word (.docx, right-to-left) or Google Docs.
+- No sign-in. Works on phone and desktop.
+
+## Tech stack
 
 Next.js (App Router) on Vercel · Upstash Redis · Vercel AI SDK through AI Gateway (model set by `LLM_MODEL`) · `@hebcal/core`.
+
+The rest of this file is for developers: setup, configuration, tests and deployment.
 
 ## Environment variables
 

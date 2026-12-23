@@ -184,14 +184,6 @@ Then, in a phone-sized browser window: weekly chip → idea → story → "קצ�
 export to Word (open it: text runs right to left) and, if configured, Google Docs
 (the green bar links to the new doc).
 
-### Preview verification log
-
-Record each real-LLM preview check here.
-
-| Date | Preview URL | Model | Result |
-| --- | --- | --- | --- |
-| 2026-11-25 | https://parashonet-lb4pnapex-itamarcos-projects.vercel.app | `openai/gpt-4.1-nano` (Preview `LLM_MODEL`; the team's AI Gateway is on the free tier) | Pass. ideas 200 in 4.0 s (3 Hebrew ideas, free topic, not cached) · story 200 in 7.6 s (version 1, 4 paragraphs, 92 words, talk/draw/game) · revise "קצר יותר" 200 in 2.8 s (version 2, 45 words) · docx 200 in 1.0 s (valid .docx, Hebrew text). Nano's Hebrew has some odd words and the story is shorter than ~150 words: rerun on Sonnet 5.5 after adding AI Gateway credits. |
-
 ## Project layout
 
 | Path | What |

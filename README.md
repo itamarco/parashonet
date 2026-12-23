@@ -197,3 +197,7 @@ export to Word (open it: text runs right to left) and, if configured, Google Doc
 | `scripts/seed-ideas.ts` | Pre-generates idea sets for every portion and holiday (never expire) |
 | `scripts/seed-prompts.ts` | Writes missing prompts from `db/defaultPrompts.ts` to Redis |
 | `e2e/` | Playwright flows |
+
+## License
+
+[MIT](./LICENSE)
